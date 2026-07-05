@@ -9,6 +9,7 @@
 |---|---|---|
 | 타겟(종속변수) | 해양수산부 국가 해안쓰레기 모니터링 정보 조회 서비스 (data.go.kr) | 2개월 주기, 제주 4개 지점, 2008~2023 |
 | 메인 분석 데이터 | 기상청 기상특보 조회서비스 (data.go.kr) | 특보 발표 이력, 지점코드 184=제주 추정(검증 필요), 발표시각(tmFc)은 YYYYMMDDHHmm 형식(다른 API는 YYYYMMDD) |
+| 보조/마스터데이터 | 기상청 예보구역정보 조회서비스 (data.go.kr) | 예보구역코드(regId) 마스터데이터, 다른 API 파라미터 확정용. 제주 관련 해양 세분구역 17건 확인 → [docs/jeju_marine_zones.md](docs/jeju_marine_zones.md) 참고. ⚠️ regId는 기상특보 API의 stnId와 다른 코드 체계 |
 | 보조/맥락 데이터 | 국립해양조사원 바다누리 해양정보서비스 (khoa.go.kr) | 해류/파고/조류, 실시간+과거 조회 |
 
 ⚠️ **알아둘 것**
@@ -43,13 +44,15 @@ cp .env.example .env
 ```bash
 python src/fetch/fetch_coastal_debris.py
 python src/fetch/fetch_weather_warning.py
+python src/fetch/fetch_zone_info.py
 ```
 
 ## API 키 발급
 
 1. **해안쓰레기 데이터**: [data.go.kr](https://www.data.go.kr/data/15114321/openapi.do) 회원가입 → 활용신청 → 마이페이지에서 Decoding 키 확인
 2. **기상특보 데이터**: [data.go.kr](https://www.data.go.kr/data/15000415/openapi.do) 회원가입 → 활용신청 → 마이페이지에서 Decoding 키 확인
-3. **해류/조류 데이터**: [khoa.go.kr/oceangrid](https://www.khoa.go.kr/oceangrid/) 별도 회원가입 → API 키 발급
+3. **예보구역정보 데이터**: data.go.kr에서 "기상청 예보구역정보 조회서비스" 검색 → 활용신청 → 마이페이지에서 Decoding 키 확인 (같은 계정 키를 재사용 가능한지 불확실해 `.env`에는 별도 변수로 분리해둠)
+4. **해류/조류 데이터**: [khoa.go.kr/oceangrid](https://www.khoa.go.kr/oceangrid/) 별도 회원가입 → API 키 발급
 
 각자 발급받은 키는 본인 `.env`에만 넣고, 절대 코드나 커밋 메시지에 직접 쓰지 않기.
 
