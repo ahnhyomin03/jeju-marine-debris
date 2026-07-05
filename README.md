@@ -11,6 +11,7 @@
 | 메인 분석 데이터 | 기상청 기상특보 조회서비스 (data.go.kr) | 특보 발표 이력, 지점코드 184=제주 추정(검증 필요), 발표시각(tmFc)은 YYYYMMDDHHmm 형식(다른 API는 YYYYMMDD) |
 | 보조/마스터데이터 | 기상청 예보구역정보 조회서비스 (data.go.kr) | 예보구역코드(regId) 마스터데이터, 다른 API 파라미터 확정용. 제주 관련 해양 세분구역 17건 확인 → [docs/jeju_marine_zones.md](docs/jeju_marine_zones.md) 참고. ⚠️ regId는 기상특보 API의 stnId와 다른 코드 체계 |
 | 보조 분석 데이터 | 국가해양관측망 실측 파랑 (data.go.kr) | 파고/파주기/파향 실측값 + 좌표(lat/lon). ⚠️ **2025-01-01 이전 데이터 없음** (2018~2023 해안쓰레기 데이터와 시기 안 겹침, 과거 조인 불가) → [docs/noon_wave_notes.md](docs/noon_wave_notes.md) 참고 |
+| 실시간 모니터링용 (과거 조인 불가) | 기상청 해상예보조회 (data.go.kr) | 제주 해역 9개 구역 파고/풍속/날씨 예보. ⚠️ **tmFc 파라미터가 무시되고 항상 최신 예보만 반환됨** — 과거 시점 조회가 아예 불가능해서 2008~2023 해안쓰레기 데이터와 결합 불가. 실시간 대시보드용으로만 사용 → [docs/sea_forecast_notes.md](docs/sea_forecast_notes.md) 참고 |
 | 보조/맥락 데이터 | 국립해양조사원 바다누리 해양정보서비스 (khoa.go.kr) | 해류/파고/조류, 실시간+과거 조회 |
 
 ⚠️ **알아둘 것**
@@ -47,6 +48,7 @@ python src/fetch/fetch_coastal_debris.py
 python src/fetch/fetch_weather_warning.py
 python src/fetch/fetch_zone_info.py
 python src/fetch/fetch_noon_wave.py
+python src/fetch/fetch_sea_forecast.py
 ```
 
 ## API 키 발급
@@ -55,7 +57,8 @@ python src/fetch/fetch_noon_wave.py
 2. **기상특보 데이터**: [data.go.kr](https://www.data.go.kr/data/15000415/openapi.do) 회원가입 → 활용신청 → 마이페이지에서 Decoding 키 확인
 3. **예보구역정보 데이터**: data.go.kr에서 "기상청 예보구역정보 조회서비스" 검색 → 활용신청 → 마이페이지에서 Decoding 키 확인 (같은 계정 키를 재사용 가능한지 불확실해 `.env`에는 별도 변수로 분리해둠)
 4. **실측 파랑 데이터**: data.go.kr에서 "국가해양관측망 실측 파랑" 검색 → 활용신청 → 마이페이지에서 Decoding 키 확인 (같은 계정 키 재사용 가능, API별 승인 필요해서 변수는 분리)
-5. **해류/조류 데이터**: [khoa.go.kr/oceangrid](https://www.khoa.go.kr/oceangrid/) 별도 회원가입 → API 키 발급
+5. **해상예보조회 데이터**: data.go.kr에서 "기상청 단기예보 통보문 조회서비스" 검색 → 활용신청 → 마이페이지에서 Decoding 키 확인 (같은 계정 키 재사용 가능, API별 승인 필요해서 변수는 분리)
+6. **해류/조류 데이터**: [khoa.go.kr/oceangrid](https://www.khoa.go.kr/oceangrid/) 별도 회원가입 → API 키 발급
 
 각자 발급받은 키는 본인 `.env`에만 넣고, 절대 코드나 커밋 메시지에 직접 쓰지 않기.
 
