@@ -13,6 +13,7 @@
 | 보조 분석 데이터 | 국가해양관측망 실측 파랑 (data.go.kr) | 파고/파주기/파향 실측값 + 좌표(lat/lon). ⚠️ **2025-01-01 이전 데이터 없음** (2018~2023 해안쓰레기 데이터와 시기 안 겹침, 과거 조인 불가) → [docs/noon_wave_notes.md](docs/noon_wave_notes.md) 참고 |
 | 실시간 모니터링용 (과거 조인 불가) | 기상청 해상예보조회 (data.go.kr) | 제주 해역 9개 구역 파고/풍속/날씨 예보. ⚠️ **tmFc 파라미터가 무시되고 항상 최신 예보만 반환됨** — 과거 시점 조회가 아예 불가능해서 2008~2023 해안쓰레기 데이터와 결합 불가. 실시간 대시보드용으로만 사용 → [docs/sea_forecast_notes.md](docs/sea_forecast_notes.md) 참고 |
 | 보조/맥락 데이터 | 국립해양조사원 바다누리 해양정보서비스 (khoa.go.kr) | 해류/파고/조류, 실시간+과거 조회 |
+| 과거 결합용 (직접 다운로드) | KHOA 해양관측부이 파고 실측 + 조위관측소 조위 실측 (원본 txt, `data/raw/`) | 파고 2015~2025(3개 관측소), 조위 2006~2025(1개 관측소). 169건과 ±3일 윈도우로 결합 → 조위 100%, 파고 69.8% 매칭(⚠️ 차귀도는 전부 2015년 이전이라 파고 매칭 0건). 지점 좌표는 API에 없어 공개 지리정보로 근사, 관측소도 9~43km 떨어져 있어 광역 참고값 수준. 회귀분석 결과 설명력 낮음(R² 2~5%) → 아직 예측모델 단계는 아님 → [docs/historical_join_results.md](docs/historical_join_results.md) 참고 |
 
 ⚠️ **알아둘 것**
 - 해안쓰레기 API는 메타데이터상 "실시간"으로 표기돼 있지만 실측 결과 **2023년 데이터가 최신**임 (2024~2025 없음). 메타데이터 라벨을 그대로 믿지 말 것.
@@ -49,6 +50,16 @@ python src/fetch/fetch_weather_warning.py
 python src/fetch/fetch_zone_info.py
 python src/fetch/fetch_noon_wave.py
 python src/fetch/fetch_sea_forecast.py
+```
+
+과거 파고/조위 데이터는 API가 아니라 `data/raw/{관측소명}/` 폴더에 직접
+받아둔 원본 txt를 사용함 (각자 로컬에 파일 준비 필요). 통합/결합/분석:
+```bash
+python src/analysis/load_historical_wave.py     # data/processed/wave_historical_merged.csv
+python src/analysis/load_historical_tide.py     # data/processed/tide_historical_merged.csv
+python src/analysis/join_debris_ocean_data.py    # data/processed/debris_ocean_joined.csv
+python src/analysis/plot_debris_ocean_scatter.py # docs/images/debris_ocean_scatter.png
+python src/analysis/regression_debris_ocean.py
 ```
 
 ## API 키 발급
