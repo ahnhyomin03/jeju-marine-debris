@@ -1,0 +1,21 @@
+# 환경변수 / 인증키 (절대 커밋 금지)
+.env
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+venv/
+.venv/
+
+# OS
+.DS_Store
+
+# 대용량 원본 데이터 (API에서 재수집 가능하니 git에는 안 올림)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# 노트북 출력 정리 전 임시본
+notebooks/*.html
