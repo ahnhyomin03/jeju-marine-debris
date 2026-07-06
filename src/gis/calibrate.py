@@ -30,11 +30,16 @@ from sklearn.metrics import mean_absolute_error, r2_score
 # ⚠️ 4개 정점 정보 채우기 (좌표 + 해안선 법선 방향)
 # coast_normal_deg: 해안선에서 바다 쪽을 향하는 법선 방향 (0=북, 90=동, 180=남, 270=서)
 # 예시) 김녕리는 북쪽 해안 → 법선이 북쪽을 향함 → 0도 근처
+# 좌표 출처: src/analysis/join_debris_ocean_data.py 의 DEBRIS_SITE_COORDS
+# (MEIS 지도 마커 + Google Places, 2026-07-05 갱신). 차귀도는 섬이 아니라
+# 맞은편 마을 자구내포구 기준.
+# coast_normal_deg: 해안선에서 바다 쪽 법선 방향(0=북,90=동,180=남,270=서).
+#   각 정점의 해안 방위를 기준으로 한 추정값 → 실지형 확인 후 미세조정 권장.
 STATIONS = {
-    "김녕리": {"lat": None, "lon": None, "coast_normal_deg": None},   # 북동
-    "사계리": {"lat": None, "lon": None, "coast_normal_deg": None},   # 남서
-    "차귀도": {"lat": None, "lon": None, "coast_normal_deg": None},   # 서
-    "위미": {"lat": None, "lon": None, "coast_normal_deg": None},   # 남
+    "김녕리": {"lat": 33.5588, "lon": 126.7543, "coast_normal_deg": 20},    # 북동 해안 → 북북동
+    "사계리": {"lat": 33.2231, "lon": 126.2975, "coast_normal_deg": 200},   # 남서 해안 → 남남서
+    "차귀도": {"lat": 33.3092, "lon": 126.1654, "coast_normal_deg": 270},   # 서 해안 → 서
+    "위미": {"lat": 33.2747, "lon": 126.6598, "coast_normal_deg": 180},     # 남 해안 → 남
 }
 
 # debris 관측 주기 (2개월)
