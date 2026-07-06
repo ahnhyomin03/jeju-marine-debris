@@ -34,7 +34,7 @@ STATIONS = {
     "김녕리": {"lat": None, "lon": None, "coast_normal_deg": None},   # 북동
     "사계리": {"lat": None, "lon": None, "coast_normal_deg": None},   # 남서
     "차귀도": {"lat": None, "lon": None, "coast_normal_deg": None},   # 서
-    "위미리": {"lat": None, "lon": None, "coast_normal_deg": None},   # 남
+    "위미": {"lat": None, "lon": None, "coast_normal_deg": None},   # 남
 }
 
 # debris 관측 주기 (2개월)
