@@ -4,10 +4,10 @@
 평균으로 결합.
 
 ⚠️ 쓰레기 지점 좌표는 국가 해안쓰레기 모니터링 API 응답에 없음(zone 이름만
-제공). 아래 DEBRIS_SITE_COORDS는 공개 지리정보(위키백과/OSM 등, 각 상수
-옆에 출처 표기)로 조사한 "리(里)/섬" 단위 대표 좌표이며, 모니터링 실측
-지점(해변의 정확한 위치)과는 다를 수 있는 근사값임 - 관측소와의 거리는
-"대략적인" 지표로만 사용.
+제공). 아래 DEBRIS_SITE_COORDS는 MEIS(해양환경정보포털) 지도상 실제 마커
+위치 확인 + Google Places 지오코딩으로 확보한 좌표(2026-07-05 갱신)이며,
+이전에 쓰던 위키백과/OSM 기반 근사치보다 정확도가 높음. 자세한 비교는
+docs/historical_join_results.md 참고.
 """
 
 import sys
@@ -19,10 +19,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
 from src.fetch.fetch_coastal_debris import fetch_coastal_debris
 
-# 쓰레기 모니터링 지점 좌표 (근사값, 출처: 공개 지오코딩/위키백과/OSM 조사)
-# 김녕리: 공개 좌표 조회 결과 / 사계리: 사계해변·용머리해안 인근 좌표 평균
-# 차귀도: 한국어 위키백과 "차귀도" 인포박스 / 위미(리): Mapcarta(OSM 기반)
+# 쓰레기 모니터링 지점 좌표 (출처: MEIS 해양환경정보포털 지도 마커 확인 +
+# Google Places 지오코딩, 2026-07-05 갱신 — 이전 위키백과/OSM 근사치를 대체)
+# 차귀도: 모니터링 지점은 차귀도 섬 자체가 아니라 맞은편 마을인 자구내포구 기준
 DEBRIS_SITE_COORDS = {
+    "제주 김녕리": (33.5588, 126.7543),
+    "제주 사계리": (33.2231, 126.2975),
+    "제주 차귀도": (33.3092, 126.1654),
+    "제주 위미": (33.2747, 126.6598),
+}
+
+# 이전(위키백과/OSM 근사) 좌표 — 거리 비교용으로만 보관
+DEBRIS_SITE_COORDS_OLD = {
     "제주 김녕리": (33.55654, 126.76030),
     "제주 사계리": (33.23000, 126.31100),
     "제주 차귀도": (33.31528, 126.16139),
@@ -104,6 +112,29 @@ def load_debris_records() -> pd.DataFrame:
     return df
 
 
+def print_coord_distance_comparison():
+    """이전(위키백과/OSM) 좌표 대비 신규(MEIS+Google Places) 좌표의 관측소 거리 비교."""
+    print("=== 좌표 갱신 전/후 관측소 거리 비교 (km) ===")
+    rows = []
+    for site in DEBRIS_SITE_COORDS:
+        old_coord = DEBRIS_SITE_COORDS_OLD[site]
+        new_coord = DEBRIS_SITE_COORDS[site]
+        old_wave_name, old_wave_dist = nearest_station(old_coord, WAVE_STATION_COORDS)
+        new_wave_name, new_wave_dist = nearest_station(new_coord, WAVE_STATION_COORDS)
+        old_tide_name, old_tide_dist = nearest_station(old_coord, TIDE_STATION_COORDS)
+        new_tide_name, new_tide_dist = nearest_station(new_coord, TIDE_STATION_COORDS)
+        rows.append({
+            "지점": site,
+            "파고_이전관측소": old_wave_name, "파고_이전거리": round(old_wave_dist, 1),
+            "파고_신규관측소": new_wave_name, "파고_신규거리": round(new_wave_dist, 1),
+            "조위_이전거리": round(old_tide_dist, 1),
+            "조위_신규거리": round(new_tide_dist, 1),
+        })
+    comp_df = pd.DataFrame(rows)
+    print(comp_df.to_string(index=False))
+    return comp_df
+
+
 def join_all():
     site_map = build_site_station_map()
 
@@ -164,6 +195,10 @@ def join_all():
 
 
 if __name__ == "__main__":
+    comp_df = print_coord_distance_comparison()
+    comp_df.to_csv("data/processed/coord_update_comparison.csv", index=False, encoding="utf-8-sig")
+    print()
+
     result = join_all()
     result.to_csv(OUTPUT_CSV, index=False, encoding="utf-8-sig")
 
