@@ -126,10 +126,10 @@ def prepare_subset(df: pd.DataFrame, rainfall_mode: str, extrap_mode: str) -> Tu
 
 
 def split_data(
-    sub: pd.DataFrame, features: List[str], split_method: str
+    sub: pd.DataFrame, features: List[str], split_method: str, target: str = TARGET
 ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     X = sub[features]
-    y = sub[TARGET]
+    y = sub[target]
 
     if split_method == "random":
         return train_test_split(X, y, test_size=TEST_SIZE, random_state=RANDOM_STATE)
