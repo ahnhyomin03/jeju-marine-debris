@@ -22,7 +22,12 @@ ZONE_COLORS = {
 DROPPED_COLOR = "#898781"  # muted gray - 보류(다음 라운드) 세그먼트
 
 
-def plot_routes_folium(result: dict, nodes: pd.DataFrame, output_path: str = "docs/images/optimized_routes.html") -> str:
+def plot_routes_folium(
+    result: dict,
+    nodes: pd.DataFrame,
+    output_path: str = "docs/images/optimized_routes.html",
+    confidence_note: str = None,
+) -> str:
     center_lat = nodes["lat"].mean()
     center_lon = nodes["lon"].mean()
     m = folium.Map(location=[center_lat, center_lon], zoom_start=10, tiles="CartoDB positron")
@@ -91,7 +96,7 @@ def plot_routes_folium(result: dict, nodes: pd.DataFrame, output_path: str = "do
                 popup=f"{r['node_id']} - 이번 라운드 보류(다음 라운드로 이월) risk_score={r['risk_score']:.2f}",
             ).add_to(m)
 
-    _add_legend(m, dropped_ids_present=bool(dropped_ids))
+    _add_legend(m, dropped_ids_present=bool(dropped_ids), confidence_note=confidence_note)
 
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     m.save(output_path)
@@ -99,7 +104,7 @@ def plot_routes_folium(result: dict, nodes: pd.DataFrame, output_path: str = "do
     return output_path
 
 
-def _add_legend(m: folium.Map, dropped_ids_present: bool) -> None:
+def _add_legend(m: folium.Map, dropped_ids_present: bool, confidence_note: str = None) -> None:
     rows = "".join(
         f'<div style="display:flex;align-items:center;gap:6px;margin:2px 0;">'
         f'<span style="width:12px;height:12px;background:{color};border-radius:3px;display:inline-block;"></span>'
@@ -112,6 +117,12 @@ def _add_legend(m: folium.Map, dropped_ids_present: bool) -> None:
             f'<span style="width:12px;height:12px;background:{DROPPED_COLOR};border-radius:3px;display:inline-block;"></span>'
             f'<span style="font-size:12.5px;">보류(다음 라운드)</span></div>'
         )
+    note_html = (
+        f'<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e5e3df;'
+        f'font-size:11px;color:#7a463e;max-width:220px;line-height:1.4;">{confidence_note}</div>'
+        if confidence_note
+        else ""
+    )
     legend_html = f"""
     <div style="position: fixed; bottom: 30px; left: 30px; z-index: 9999;
                 background: white; padding: 10px 12px; border-radius: 8px;
@@ -119,6 +130,7 @@ def _add_legend(m: folium.Map, dropped_ids_present: bool) -> None:
       <div style="font-size:11px;font-weight:700;letter-spacing:.05em;color:#52514e;
                   text-transform:uppercase;margin-bottom:6px;">ZONE</div>
       {rows}
+      {note_html}
     </div>
     """
     m.get_root().html.add_child(folium.Element(legend_html))

@@ -1,20 +1,165 @@
 """
 경로 최적화(VRP) 운영 파라미터.
 
-⚠️ 이 파일의 값 대부분은 "잠정 추정치(provisional)"이다. 실측 데이터(차량 대수·
-적재용량·인건비 단가·예산·집하장 좌표)는 제주도 관내 여러 읍면동에 접수한
-정보공개청구 회신을 기다리는 중이며(`jeju_final_action_list.md` 참고), 대회
-마감(2026-07-17) 전에 도착하지 않을 수 있다.
+⚠️ **4개 zone(김녕리·사계리·차귀도·위미) 중 실측 검증된 곳은 한경면(=차귀도 zone)
+1곳뿐이다.** 한경면은 2025년 정보공개청구 회신(청구5 인력/인건비, 청구6 예산집행)이
+도착해 인건비 단가·연간 예산을 실측치로 반영했다(`HANGYEONG_ACTUAL_2025` 참고).
+나머지 3개 zone(김녕리·사계리·위미)은 아직 상세 회신이 없어 "정보목록 건수" proxy로
+인력 규모를 추정한 값이며, 이 사실은 모든 출력물(리포트/CSV/지도)에 명시해야 한다
+(`ZONE_DATA_CONFIDENCE` 참고).
 
-회신이 오면 **이 파일의 해당 필드만 실측치로 교체**하면 나머지 파이프라인
-(route_optimizer.py, baseline.py, run_optimization.py)은 코드 수정 없이
-그대로 재실행된다 - 어느 필드를 어느 청구 회신으로 교체해야 하는지는
-프로젝트 루트의 README_optimization.md 표를 참고할 것.
+이 파일의 나머지 값들(차량 대수·적재용량·집하장 좌표 등)은 여전히 "잠정
+추정치(provisional)"이다. 회신이 오면 **이 파일의 해당 필드만 실측치로 교체**하면
+나머지 파이프라인(route_optimizer.py, baseline.py, run_optimization.py,
+generate_recommendation.py)은 코드 수정 없이 그대로 재실행된다 - 어느 필드를 어느
+청구 회신으로 교체해야 하는지는 프로젝트 루트의 README_optimization.md 표를 참고할 것.
 
 값 옆에 근거를 남기는 규칙:
   - "실측": 정보공개포털에서 문서로 확인된 값
+  - "추정": 실측값이 없어 proxy(정보목록 건수 등)로 근사한 값 (실측 회신 도착 시 최우선 교체 대상)
   - "가정치": 출처 없이 추정한 값 (정보공개청구 회신 도착 시 최우선 교체 대상)
 """
+
+import calendar
+
+# ============================================================
+# 0. 실측 데이터 — 한경면(=제주 차귀도 zone), 2025년 정보공개청구 회신 도착분
+# ============================================================
+
+HANGYEONG_ACTUAL_2025 = {
+    "vehicle": {
+        "type": "포터Ⅱ",
+        "plate": "90서0937",
+        "note": "해양쓰레기 운송용이 아니라 기간제근로자 현장출동용 관용차. "
+                 "실제 쓰레기 운반은 그때그때 크레인·덤프트럭·선박을 별도 임차함.",
+    },
+    "personnel": {
+        "바다환경지킴이": {"인원": 19, "근무": "1일 7시간, 주5일(토일휴무), 3~10월"},
+        "일시사역": {"인원": 19, "근무": "1일 8시간, 주5일(토일휴무), 1~2월+11~12월"},
+    },
+    "차귀도_배편비용": 20000,  # 원 - 단위 미확인(1인당 1회인지 대절당 1회인지 회신 문서에
+                              # 명시 없음). 확인 전까지 아래 비용 계산에는 반영하지 않음
+                              # (과대/과소 계상 방지) - 원문 재확인 후 route_optimizer의
+                              # 차귀도 전용 배편비 항목으로 추가할 것.
+    "budget_2025": {
+        "인건비": 400_813_000,       # 기간제근로자등보수 101-04
+        "장비임차비": 1_870_000,      # 사무관리비 201-01 (크레인, 덤프트럭)
+        "처리비": 160_724_000,        # 시설비 401-01
+    },
+    "budget_2024": {
+        "인건비": 343_110_000,
+        "장비임차비": 1_200_000,      # 운송용 선박
+        "처리비": 175_247_000,
+    },
+}
+
+
+def _weekdays_in_month(year: int, month: int) -> int:
+    """월~금 평일 수. 공휴일은 미반영(회신 문서에 공휴일 예외 명시가 없어 주5일제
+    원칙 그대로 적용 - 실제보다 근무일수를 약간 과대추정할 수 있음)."""
+    cal = calendar.monthcalendar(year, month)
+    return sum(1 for week in cal for i, day in enumerate(week) if day != 0 and i < 5)
+
+
+def compute_hangyeong_person_days(year: int = 2025) -> dict:
+    """HANGYEONG_ACTUAL_2025 인력 스펙 -> 연간 총 투입 인일(person-days).
+
+    바다환경지킴이: 19명 x 3~10월(8개월) 각 월의 평일수 합
+    일시사역:       19명 x (1~2월+11~12월, 4개월) 각 월의 평일수 합
+    """
+    baehwan_months = range(3, 11)
+    ilsi_months = [1, 2, 11, 12]
+
+    baehwan_days = sum(_weekdays_in_month(year, m) for m in baehwan_months)
+    ilsi_days = sum(_weekdays_in_month(year, m) for m in ilsi_months)
+
+    baehwan_n = HANGYEONG_ACTUAL_2025["personnel"]["바다환경지킴이"]["인원"]
+    ilsi_n = HANGYEONG_ACTUAL_2025["personnel"]["일시사역"]["인원"]
+
+    return {
+        "baehwan_workdays_per_year": baehwan_days,
+        "ilsi_workdays_per_year": ilsi_days,
+        "baehwan_person_days": baehwan_n * baehwan_days,
+        "ilsi_person_days": ilsi_n * ilsi_days,
+        "total_person_days": baehwan_n * baehwan_days + ilsi_n * ilsi_days,
+    }
+
+
+def compute_daily_wage_from_actual(year: int = 2025) -> float:
+    """1인 1일 인건비 단가(원) = 실측 인건비 총액 / 연간 총 투입 인일.
+
+    ⚠️ 바다환경지킴이(1일 7시간)와 일시사역(1일 8시간)을 하나의 평균 단가로
+    뭉갠 값이다 - 회신 문서가 인건비를 항목(101-04) 총액으로만 제공하고
+    인력군별로 분리돼 있지 않기 때문. 인력군별 단가가 확인되면 이 함수를
+    두 값으로 분리해야 함(TODO, 청구5 후속 회신 대기).
+    """
+    person_days = compute_hangyeong_person_days(year)["total_person_days"]
+    labor_won = HANGYEONG_ACTUAL_2025["budget_2025"]["인건비"]
+    return labor_won / person_days
+
+
+HANGYEONG_PERSON_DAYS_2025 = compute_hangyeong_person_days(2025)  # {'total_person_days': 4959, ...}
+HANGYEONG_DAILY_WAGE_WON = compute_daily_wage_from_actual(2025)  # ≈ 80,825원/인일
+
+# 인건비 + 장비임차비 + 처리비 = 한경면(차귀도 zone) 2025년 실측 연간 총비용(≈5.63억원).
+# baseline.py의 "실측 baseline" 비교 기준으로 사용.
+HANGYEONG_ANNUAL_TOTAL_WON = sum(HANGYEONG_ACTUAL_2025["budget_2025"].values())
+
+# ============================================================
+# 0-1. zone <-> 읍면동 매핑, zone별 인력규모 추정 (실측 1개 zone + proxy 추정 3개 zone)
+# ============================================================
+# ⚠️ 한경면(=제주 차귀도)만 실측. 나머지 3개 zone(김녕리·사계리·위미)은 상세 정보공개청구
+# 회신이 아직 없어 "정보목록 건수"(jeju_haeyang_ssuregi_infolist_raw.csv)를 활동량 proxy로
+# 삼아 한경면 인력규모(38명) 대비 비율로 근사한 추정치다 - 실측이 아니며, 검증되지 않은 가정
+# ("정보목록 건수가 많을수록 실제 수거 활동/인력 투입도 비례할 것")에 의존한다.
+ZONE_TO_MYEON = {
+    "제주 김녕리": "제주시 구좌읍",
+    "제주 사계리": "서귀포시 안덕면",
+    "제주 차귀도": "제주시 한경면",
+    "제주 위미": "서귀포시 남원읍",
+}
+
+# jeju_haeyang_ssuregi_infolist_raw.csv 기준 읍면동별 정보목록 건수(조사 시점 스냅샷).
+# 값이 갱신되면 이 dict만 바꾸면 됨 - 아래 계산 로직은 그대로 재사용됨.
+ZONE_INFO_LIST_COUNT = {
+    "제주 김녕리": 38,   # 구좌읍
+    "제주 사계리": 8,    # 안덕면
+    "제주 차귀도": 50,   # 한경면 (실측 zone 자신 - 아래서는 proxy 대신 실측치를 직접 씀)
+    "제주 위미": 41,     # 남원읍
+}
+
+ZONE_DATA_CONFIDENCE = {
+    "제주 김녕리": "추정(정보목록 건수 proxy)",
+    "제주 사계리": "추정(정보목록 건수 proxy)",
+    "제주 차귀도": "실측(한경면 정보공개청구 회신)",
+    "제주 위미": "추정(정보목록 건수 proxy)",
+}
+
+HANGYEONG_TOTAL_PERSONNEL = (
+    HANGYEONG_ACTUAL_2025["personnel"]["바다환경지킴이"]["인원"]
+    + HANGYEONG_ACTUAL_2025["personnel"]["일시사역"]["인원"]
+)  # 38명
+
+
+def estimate_zone_personnel() -> dict:
+    """zone별 투입 인원 추정치(명). 차귀도는 실측(38명), 나머지는
+    '정보목록 건수 / 한경면 건수 * 한경면 인원(38명)'으로 근사한 proxy 추정치.
+
+    실측 회신이 오면 이 함수 대신 그 zone의 실측 인원을 바로 ZONE_PERSONNEL_ESTIMATE에
+    꽂으면 되고, 나머지 계산(baseline.py의 시나리오 비교 등)은 수정 없이 그대로 동작한다.
+    """
+    hangyeong_count = ZONE_INFO_LIST_COUNT["제주 차귀도"]
+    result = {}
+    for zone, count in ZONE_INFO_LIST_COUNT.items():
+        if zone == "제주 차귀도":
+            result[zone] = HANGYEONG_TOTAL_PERSONNEL  # 실측
+        else:
+            result[zone] = round(count / hangyeong_count * HANGYEONG_TOTAL_PERSONNEL)
+    return result
+
+
+ZONE_PERSONNEL_ESTIMATE = estimate_zone_personnel()
+
 
 # ============================================================
 # 1. 사용자 정의 잠정 파라미터 (요청서 원문 그대로 유지)
@@ -33,10 +178,14 @@ PROVISIONAL_PARAMS = {
                                    #   (조천읍에서 "집하장" 존재가 문서로 확인됨, 정확한 좌표는 회신 대기)
 
     # --- 인건비 관련 ---
-    # 근거(가정치): 2026년 제주 지역 공공근로/일용직 통상 임금 참고 추정.
-    # 근거(실측 대기): 남원읍에서 "상시수거 근로계약" 문서 존재 확인(87두4314) -
-    #   실제 단가는 정보공개청구 회신 대기 중.
-    "daily_wage_per_worker": 90000,  # 가정치(원/일). 청구 5(인력/인건비) 회신 도착 시 교체
+    # 근거(실측): 한경면 2025년 인건비 회신(청구5) 도착 -> HANGYEONG_ACTUAL_2025 기준
+    #   1인 1일 단가 = 400,813,000원 / 4,959인일 ≈ 80,825원
+    #   (compute_daily_wage_from_actual() 참고). 구 가정치(90,000원)는 폐기.
+    # 근거(가정): 다른 3개 zone에도 "임금 단가는 지역별로 크게 다르지 않을 것"이라는
+    #   가정 하에 이 실측 단가를 그대로 적용한다 - 검증되지 않은 가정이며, zone별로
+    #   실제로 다르다면 최우선 교체 대상. 인력 "규모"만 zone별로 다르게
+    #   추정함(ZONE_PERSONNEL_ESTIMATE 참고, 한경면 외 3개 zone은 proxy 추정치).
+    "daily_wage_per_worker": HANGYEONG_DAILY_WAGE_WON,  # 실측 기반값(원/일, 한경면 2025)
     "workers_per_vehicle": 2,        # 가정치: 차량 1대당 작업인원 2명
 
     # --- 시간 제약 ---
@@ -127,12 +276,36 @@ CONFIG = {**PROVISIONAL_PARAMS, **ADDITIONAL_PARAMS}
 def describe_provisional_fields() -> None:
     """어떤 필드가 잠정치인지 콘솔에 요약 출력 (리포트용)."""
     print("=" * 60)
-    print("⚠️  아래 파라미터는 전부 잠정 추정치입니다 (정보공개청구 회신 대기 중)")
+    print("⚠️  아래 파라미터 중 daily_wage_per_worker는 실측(한경면), 나머지는 잠정 추정치입니다")
     print("=" * 60)
     for key, value in CONFIG.items():
         print(f"  {key}: {value}")
     print("\n정보공개청구 회신 도착 시 교체 방법: README_optimization.md 참고")
 
 
+def describe_data_confidence() -> None:
+    """zone별 데이터 신뢰도(실측/추정) 요약 출력 - 리포트/발표용.
+
+    ⚠️ 현재 1/4 zone(한경면=차귀도)만 실측 검증됨. 나머지 3개 zone은 정보목록
+    건수 proxy로 추정한 값이다.
+    """
+    print("=" * 60)
+    print("⚠️  현재 1/4 zone(한경면=차귀도)만 실측 검증됨 - 나머지 3개 zone은 추정치")
+    print("=" * 60)
+    print(f"  1인 1일 인건비 단가: {HANGYEONG_DAILY_WAGE_WON:,.0f}원 (실측, 한경면 2025 기준, 전 zone 공통 적용 - 가정)")
+    print(f"  한경면(차귀도) 2025년 실측 연간 총비용: {HANGYEONG_ANNUAL_TOTAL_WON:,}원")
+    print(f"    (인건비 {HANGYEONG_ACTUAL_2025['budget_2025']['인건비']:,} + "
+          f"장비임차비 {HANGYEONG_ACTUAL_2025['budget_2025']['장비임차비']:,} + "
+          f"처리비 {HANGYEONG_ACTUAL_2025['budget_2025']['처리비']:,})")
+    print("\n  zone별 투입 인력 규모 및 데이터 신뢰도:")
+    for zone, myeon in ZONE_TO_MYEON.items():
+        personnel = ZONE_PERSONNEL_ESTIMATE[zone]
+        confidence = ZONE_DATA_CONFIDENCE[zone]
+        count = ZONE_INFO_LIST_COUNT[zone]
+        print(f"    {zone} ({myeon}): {personnel}명 [{confidence}, 정보목록 {count}건]")
+
+
 if __name__ == "__main__":
     describe_provisional_fields()
+    print()
+    describe_data_confidence()

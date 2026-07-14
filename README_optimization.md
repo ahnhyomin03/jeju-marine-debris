@@ -36,36 +36,47 @@ python -m src.optimization.run_optimization
 
 ```
 src/optimization/
-  config.py            # 잠정 파라미터 전부 (PROVISIONAL_PARAMS, PROVISIONAL_DEPOTS, ADDITIONAL_PARAMS)
-  data_loader.py        # 세그먼트 로드/더미생성, 우선순위 필터링, 예상 수거량 추정
-  route_optimizer.py    # OR-Tools multi-depot CVRPTW 모델 본체
-  baseline.py            # 비최적화 baseline 비용 계산 + 절감률 비교
-  visualize.py            # folium 지도 시각화 (zone별 색상 구분)
-  run_optimization.py     # 메인 실행 스크립트 (다중 라운드 포함 end-to-end)
+  config.py                  # 잠정 파라미터 + 한경면 실측 데이터(HANGYEONG_ACTUAL_2025) + zone별 인력규모 추정
+  data_loader.py              # 세그먼트 로드/더미생성, 우선순위 필터링, 예상 수거량 추정
+  route_optimizer.py          # OR-Tools multi-depot CVRPTW 모델 본체
+  baseline.py                  # 라우팅 baseline 비교 + 인력운영 baseline(zone당 고정 운영 vs 우선순위 재배치) 비교
+  visualize.py                  # folium 지도 시각화 (zone별 색상 구분, 데이터 신뢰도 note 지원)
+  run_optimization.py           # 기존 실행 스크립트 (다중 라운드 포함 end-to-end, 라우팅 절감만 비교)
+  generate_recommendation.py    # 최종 추천 모델 - 추천 스케줄 + 인력운영 절감 시나리오까지 포함 (신규)
 requirements-optimization.txt  # 이 모듈 전용 의존성 (venv에만 설치)
 ```
 
 출력:
-- `data/processed/optimization/optimized_routes.csv` - 라운드/차량별 방문 순서
-- `docs/images/optimized_routes.html` - folium 지도 (라운드 1)
+- `data/processed/optimization/optimized_routes.csv` - `run_optimization.py` 산출물, 라운드/차량별 방문 순서
+- `docs/images/optimized_routes.html` - `run_optimization.py` 산출물, folium 지도 (라운드 1)
+- `data/processed/optimization/recommended_schedule.csv` - `generate_recommendation.py` 산출물, 추천 수거 스케줄(zone·날짜·인원·비용·신뢰도)
+- `docs/images/recommended_schedule_map.html` - `generate_recommendation.py` 산출물, 데이터 신뢰도 note가 포함된 지도
+- `docs/recommendation_summary.md` - `generate_recommendation.py` 산출물, 실측/추정 구분표 + 절감 시나리오 + 교체 가이드
 
 ## 잠정치 → 실측 교체 매핑표
 
 정보공개청구 회신이 도착하면 아래 표를 보고 `src/optimization/config.py`의
-해당 필드만 바꾸고 `python -m src.optimization.run_optimization`을
-재실행하면 된다. 코드 수정 불필요.
+해당 필드만 바꾸고 `python -m src.optimization.run_optimization`(또는
+`generate_recommendation.py`)을 재실행하면 된다. 코드 수정 불필요.
 
-| config.py 필드 | 현재 잠정값 | 교체할 정보공개청구 | 비고 |
+| config.py 필드 | 현재 값 | 교체할 정보공개청구 | 비고 |
 |---|---|---|---|
 | `num_vehicles` | 4 (zone당 1대 가정) | **청구4(차량/장비/선박현황)** | 읍면동별 실제 보유 대수 확인되면 zone별로 다르게 배정 가능하도록 `assign_vehicles_to_depots()` 조정 필요 |
 | `vehicle_capacity_kg` | 1500 (1.5톤 가정) | **청구4(차량/장비/선박현황)** | 차량 톤수/모델 확인되면 교체 |
 | `PROVISIONAL_DEPOTS` (= `depot_location`) | 국가 모니터링 지점 좌표(대체값) | **신규(집하장 인프라 투자)**, 조천읍 집하장 보수공사 계약 문서 등 | 실제 집하장 주소/좌표로 교체. `{zone명: (lat, lon)}` 형식만 유지하면 나머지 코드 수정 불필요 |
-| `daily_wage_per_worker` | 90,000원 (가정치) | **청구5(인력/인건비)**, 특히 **청구5(정규근로계약★단가확인최적)** | 남원읍 근로계약 문서가 가장 유력한 실단가 출처 |
+| `daily_wage_per_worker` | ✅ **반영됨**: 80,825원(실측, 한경면 2025 기준, `HANGYEONG_DAILY_WAGE_WON`) | ~~청구5(인력/인건비)~~ 완료 | 한경면 회신 도착 -> `config.compute_daily_wage_from_actual()`으로 역산. 단, 전 zone 공통 단가로 가정 적용 중 - zone별 단가가 확인되면 dict로 분리 필요 |
+| `ZONE_PERSONNEL_ESTIMATE`(zone별 인력 규모) | 차귀도만 ✅ 실측(38명), 나머지 3개 zone은 정보목록 건수 proxy 추정 | **청구5(인력/인건비)** - 구좌읍·안덕면·남원읍 | 남원읍은 근로계약 문서(87두4314) 존재 확인됨 - 최우선 후보. `docs/recommendation_summary.md` 1절 표 참고 |
 | `workers_per_vehicle` | 2명 (가정치) | **청구5(근로내용확인서★★★법정기재사항=근무일/시간/임금)** | 애월읍 근로내용확인서가 가장 확실한 출처(근무일자·시간·임금 법정 기재) |
-| baseline 비교의 `real_budget_won` 인자 (`baseline.compare_to_baseline`) | 없음 → 계산된 가정 baseline 사용 | **청구6(예산집행)** | 회신 도착 시 `compare_to_baseline(result, nodes, real_budget_won=<실측예산>)`으로 호출하면 가정 baseline 대신 실측 예산 기준으로 절감률 계산 |
-| 차귀도 관련 전반(집하장, 차량 운영방식) | 육지 zone과 동일 가정 취급 | **청구2(차귀도 지점 직결★)** | 차귀도는 선박 임차로 본도 이송하는 무인도 특수 사례(`jeju_final_action_list.md` 2번 참고) - 육지 트럭 기반 모델이 안 맞을 수 있어 회신 도착 시 전용 로직 검토 필요 |
-| 위미 관련 전반 | 육지 zone과 동일 가정 취급 | **청구1(위미 지점 직결★)** | |
+| baseline 비교의 `real_budget_won` 인자 (`baseline.compare_to_baseline`) | 차귀도 zone은 ✅ **반영 가능**: `config.HANGYEONG_ANNUAL_TOTAL_WON`(563,407,000원)을 넘기면 됨. 다른 zone은 아직 없음 | **청구6(예산집행)** - 나머지 3개 zone | `compare_to_baseline(result, nodes, real_budget_won=HANGYEONG_ANNUAL_TOTAL_WON)`으로 호출. 인력운영 시나리오는 `baseline.compare_priority_reallocation()`이 이미 이 값을 자동으로 씀 |
+| 차귀도 관련 전반(집하장, 차량 운영방식) | ✅ 부분 반영: 인건비·연간예산 실측, 선박임차 등 운영방식은 여전히 가정 | **청구2(차귀도 지점 직결★)** 후속 | 차귀도는 선박 임차로 본도 이송하는 무인도 특수 사례(`jeju_final_action_list.md` 2번 참고) - 배편비용(20,000원/건, 단위 미확인)은 아직 비용 계산에 미반영. 육지 트럭 기반 모델과 다른 전용 로직 검토는 여전히 필요 |
+| 위미 관련 전반 | 육지 zone과 동일 가정 취급, 인력규모만 proxy 추정 | **청구1(위미 지점 직결★)** | |
 | `fuel_cost_per_km`, `collection_time_per_segment_min`, `avg_travel_speed_kmh`, `segment_base_demand_kg`, `segment_risk_demand_scale_kg`, `drop_penalty_*` | 전부 가정치(출처 없음) | 해당하는 정보공개청구 없음 | 실측 세그먼트별 수거량 데이터가 생기기 전까지는 가정치 유지. 근거는 각 필드 옆 주석 참고 |
+| `generate_recommendation.REDUCED_VISITS_PER_YEAR`(연 12회 가정) | 근거 없는 가정치 | 해당하는 정보공개청구 없음 | 우선순위 하위 zone의 실제 적정 점검 주기 관련 문서가 나오면 교체 |
+
+**2026-07-14 기준 진행 상황**: 한경면(차귀도) 청구5·6 회신 도착으로 위 표의 인건비 단가·차귀도
+연간예산 행이 실측으로 반영됨(1/4 zone). 상세 계산 근거·zone별 실측/추정 구분·절감 시나리오는
+`docs/recommendation_summary.md`를 참고할 것 - "1/4 zone만 실측 검증됨"이라는 한계를 명시하는
+문서다.
 
 ## 결과 해석 시 주의할 점 (전부 실행 중 실제로 확인된 특성)
 
@@ -98,3 +109,11 @@ requirements-optimization.txt  # 이 모듈 전용 의존성 (venv에만 설치)
    하루 제약 안에서 우선순위 높은 곳부터 채택한다. 그래서 절감률 숫자만
    보지 말고 `compare_to_baseline()`이 같이 출력하는 커버 세그먼트 수
    차이를 반드시 같이 봐야 한다.
+5. **"라우팅 절감"과 "인력운영 절감"은 서로 다른 숫자다.** `run_optimization.py`가
+   보여주는 절감률(42.6%)은 같은 세그먼트를 순서대로 다 도는 것 대비 OR-Tools가
+   더 짧은 경로로 도는 데서 오는 절감(거리/연료비)이다. `generate_recommendation.py`가
+   추가로 보여주는 인력운영 절감률(35.3%)은 완전히 다른 비교로, "4개 zone 전부
+   한경면처럼 연중 고정 인력을 배치"하는 것 대비 "위험도 상위 zone에만 그 수준을
+   유지하고 나머지는 월 1회 점검으로 축소"하는 데서 오는 절감(인건비/장비비)이다.
+   두 절감률을 더하거나 같은 것으로 착각하지 말 것 - `docs/recommendation_summary.md`
+   4절에 두 시나리오가 분리되어 있다.

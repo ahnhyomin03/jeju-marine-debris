@@ -1,12 +1,21 @@
 """
-비최적화 baseline 비용 계산 - "지금 방식이면 비용이 얼마나 드는가"를 근사해서
-OR-Tools 최적화 결과와 절감률을 비교하기 위한 모듈.
+baseline 비용 계산 - "지금 방식이면 비용이 얼마나 드는가"를 근사해서 OR-Tools
+최적화 결과와 절감률을 비교하기 위한 모듈.
 
-⚠️ 진짜 baseline(현재 실제 운영 비용)은 정보공개청구 6번(예산) 회신이 와야
-알 수 있음. 그때까지는 "zone별로 세그먼트를 순서대로(또는 거리순으로)
-그냥 다 도는" 단순 순회를 baseline으로 가정해서 상대적 절감률만 참고용으로
-보여준다. 회신이 도착하면 compare_to_baseline()에 real_budget_won을 넘겨서
-가정치 baseline 대신 실측 예산을 바로 쓸 수 있게 분리해뒀다.
+⚠️ **4개 zone 중 실측 baseline이 있는 곳은 한경면(=차귀도 zone) 1곳뿐이다**
+(정보공개청구 청구5·6 회신 도착, `config.HANGYEONG_ACTUAL_2025` 참고 - 2025년
+연간 총비용 5.63억원). 나머지 3개 zone(김녕리·사계리·위미)은 아직 예산 회신이
+없어 이 모듈의 `compute_zone_annual_total_cost()` 계열 함수가 한경면 실측
+패턴(인건비 단가·근무일수·장비/처리비 비율)을 인력규모 proxy로 확장한 "추정
+baseline"을 대신 제공한다 - 실측이 아님을 모든 호출부에서 명시할 것.
+
+이 파일에는 두 종류의 baseline이 있다:
+  1. **라우팅 baseline** (`compute_baseline_cost`/`compare_to_baseline`, 기존):
+     "zone별로 세그먼트를 순서대로(또는 거리순으로) 그냥 다 도는" 단순 순회 대비
+     OR-Tools 최적화의 절감률. real_budget_won을 넘기면 실측 예산 기준으로도 비교 가능.
+  2. **인력운영 baseline** (`compute_zone_annual_total_cost`/`compare_priority_reallocation`,
+     신규): "zone당 인력을 한경면과 동일한 패턴으로 연중 고정 배치"하는 현재 방식 대비
+     "위험도 기반으로 우선순위 zone에 집중 배치"하는 방식의 연간 비용 절감 시나리오.
 """
 
 import sys
@@ -17,8 +26,20 @@ import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
-from src.optimization.config import CONFIG  # noqa: E402
+from src.optimization.config import (  # noqa: E402
+    CONFIG,
+    HANGYEONG_ACTUAL_2025,
+    HANGYEONG_PERSON_DAYS_2025,
+    HANGYEONG_TOTAL_PERSONNEL,
+    ZONE_PERSONNEL_ESTIMATE,
+    ZONE_DATA_CONFIDENCE,
+)
 from src.optimization.route_optimizer import build_distance_matrix_km  # noqa: E402
+
+# 한경면(=차귀도 zone) 2025년 실측 장비임차비+처리비 (인건비는 별도로 daily_wage 경로로 반영).
+HANGYEONG_EQUIP_DISPOSAL_WON = (
+    HANGYEONG_ACTUAL_2025["budget_2025"]["장비임차비"] + HANGYEONG_ACTUAL_2025["budget_2025"]["처리비"]
+)
 
 
 def compute_baseline_cost(nodes: pd.DataFrame, config: dict = None, method: str = "sequential") -> dict:
@@ -43,7 +64,9 @@ def compute_baseline_cost(nodes: pd.DataFrame, config: dict = None, method: str 
 
     dist_matrix_km = build_distance_matrix_km(nodes)
     fuel_cost_per_km = config["fuel_cost_per_km"] * config["objective_weight_distance"]
-    labor_cost = config["workers_per_vehicle"] * config["daily_wage_per_worker"] * config["objective_weight_labor"]
+    labor_cost = int(
+        round(config["workers_per_vehicle"] * config["daily_wage_per_worker"] * config["objective_weight_labor"])
+    )
 
     routes = []
     total_distance_km = 0.0
@@ -137,6 +160,286 @@ def compare_to_baseline(optimized_result: dict, nodes: pd.DataFrame, config: dic
         "note": (
             "baseline은 capacity/시간 제약 없이 전부 도는 가정이라 optimized_num_covered가 "
             "더 적을 수 있음(최적화 쪽은 하루 제약 안에서 우선순위 높은 곳부터 채택하고 "
-            "나머지는 다음 라운드로 보류하기 때문) - 커버리지 차이를 감안해서 비교할 것"
+            "나머지는 다음 라운드로 보류하기 때문) - 커버리지 차이를 감안해서 비교할 것\n"
+            "⚠️ 이 함수 하나로 나온 절감률은 zone 필터링(어떤 세그먼트를 아예 대상에서 뺐는지) "
+            "효과와 순수 라우팅 순서 최적화 효과가 섞여 있다. 두 효과를 분리하려면 "
+            "compute_pure_routing_savings()와 compute_combined_filtering_and_routing_savings()를 "
+            "함께 쓸 것 (generate_recommendation.py가 이 방식을 사용함)."
         ),
+    }
+
+
+def compute_pure_routing_savings(
+    optimized_result: dict, nodes: pd.DataFrame, config: dict = None, baseline_method: str = "sequential"
+) -> dict:
+    """[분리 baseline 1/2] 순수 라우팅 순서 최적화 효과만 측정.
+
+    OR-Tools가 이번 라운드(하루)에 실제로 방문한 세그먼트와 **완전히 동일한 집합**을
+    naive 순서(baseline_method)로 방문했을 때의 비용/거리와, OR-Tools가 최적화한
+    순서로 방문했을 때를 비교한다. 방문 개수(커버리지)를 정확히 고정하기 때문에
+    "어떤 세그먼트를 아예 대상에서 뺐는지"(zone 필터링)나 "하루 제약 때문에 못 간
+    나머지"(다음 라운드 보류) 효과가 전혀 섞이지 않는다 - 오직 "같은 곳을 어떤
+    순서로 도는가"만 비교한다.
+
+    ⚠️ '동일 집합'은 우선순위 필터링된 전체(예: 860개)가 아니라 OR-Tools가 이번
+    라운드에 실제로 방문한 세그먼트(예: 55개)다. 860개 전부를 하루 안에 도는 것은
+    시간/용량 제약상 이 모델 자체에서 애초에 불가능하므로 "같은 860개를 순서만 바꿔
+    방문"이라는 비교는 성립하지 않는다 - 그래서 실제로 방문한 세그먼트 수를 기준으로 삼는다.
+    """
+    if config is None:
+        config = CONFIG
+    visited_segment_ids = [seg_id for route in optimized_result["routes"] for seg_id in route["segment_ids"]]
+    subset_nodes = nodes[nodes["is_depot"] | nodes["node_id"].isin(visited_segment_ids)].reset_index(drop=True)
+
+    baseline = compute_baseline_cost(subset_nodes, config, method=baseline_method)
+    optimized_cost = optimized_result["total_cost_won"]
+    optimized_distance = optimized_result["total_distance_km"]
+
+    savings_won = baseline["total_cost_won"] - optimized_cost
+    savings_pct = (savings_won / baseline["total_cost_won"] * 100) if baseline["total_cost_won"] else 0.0
+    distance_savings_pct = (
+        (baseline["total_distance_km"] - optimized_distance) / baseline["total_distance_km"] * 100
+        if baseline["total_distance_km"]
+        else 0.0
+    )
+
+    return {
+        "num_segments_compared": len(visited_segment_ids),
+        "baseline_method": baseline_method,
+        "baseline_cost_won": baseline["total_cost_won"],
+        "baseline_distance_km": baseline["total_distance_km"],
+        "optimized_cost_won": optimized_cost,
+        "optimized_distance_km": optimized_distance,
+        "savings_won": savings_won,
+        "savings_pct": round(savings_pct, 1),
+        "distance_savings_pct": round(distance_savings_pct, 1),
+        "note": (
+            f"동일한 {len(visited_segment_ids)}개 세그먼트를 naive 순서({baseline_method})로 방문 "
+            "vs OR-Tools 최적화 순서로 방문했을 때의 순수 라우팅 효과. 커버리지가 완전히 동일하므로 "
+            "필터링/일일 제약 효과는 포함돼 있지 않다."
+        ),
+    }
+
+
+def compute_combined_filtering_and_routing_savings(
+    optimized_result: dict, full_nodes: pd.DataFrame, config: dict = None, baseline_method: str = "sequential"
+) -> dict:
+    """[분리 baseline 2/2, 참고용] 우선순위 zone 선정 + 라우팅 최적화가 섞인 '기존 방식' 절감률.
+
+    full_nodes는 우선순위 필터링을 적용하기 **이전** 전체 세그먼트(예: 4개 zone 1,304개) +
+    depot으로 구성해야 한다 - 즉 "필터링을 아예 안 했다면"이라는 가정의 baseline.
+
+    ⚠️ 이름과 달리 실제로는 세 가지 요인이 섞여 있다:
+      1) zone 필터링 (우선순위 하위 zone을 대상에서 통째로 제외)
+      2) 하루 용량/시간 제약으로 인한 방문 개수 축소 (우선순위 zone 안에서도 일부만 방문)
+      3) 순수 라우팅 순서 최적화
+    이 숫자 하나만으로는 "필터링이 얼마나 기여했는지"를 분리할 수 없다 - 반드시
+    compute_pure_routing_savings() 결과와 나란히 제시해서, 독자가 "합친 효과"와
+    "순수 라우팅 효과"를 구분할 수 있게 해야 한다.
+    """
+    if config is None:
+        config = CONFIG
+    baseline = compute_baseline_cost(full_nodes, config, method=baseline_method)
+    optimized_cost = optimized_result["total_cost_won"]
+    optimized_distance = optimized_result["total_distance_km"]
+
+    savings_won = baseline["total_cost_won"] - optimized_cost
+    savings_pct = (savings_won / baseline["total_cost_won"] * 100) if baseline["total_cost_won"] else 0.0
+    distance_savings_pct = (
+        (baseline["total_distance_km"] - optimized_distance) / baseline["total_distance_km"] * 100
+        if baseline["total_distance_km"]
+        else 0.0
+    )
+
+    return {
+        "baseline_num_segments": baseline["num_covered"],
+        "optimized_num_segments": optimized_result["num_covered"],
+        "baseline_method": baseline_method,
+        "baseline_cost_won": baseline["total_cost_won"],
+        "baseline_distance_km": baseline["total_distance_km"],
+        "optimized_cost_won": optimized_cost,
+        "optimized_distance_km": optimized_distance,
+        "savings_won": savings_won,
+        "savings_pct": round(savings_pct, 1),
+        "distance_savings_pct": round(distance_savings_pct, 1),
+        "note": (
+            "⚠️ zone 필터링 + 하루 용량/시간 제약으로 인한 방문 개수 축소 + 라우팅 순서 최적화가 "
+            "전부 섞인 참고용 숫자다(\"필터링 효과\"라고만 부르면 부정확함). 순수 라우팅 효과만 "
+            "보려면 compute_pure_routing_savings() 결과를 볼 것."
+        ),
+    }
+
+
+# ============================================================
+# 인력운영 baseline — "zone당 인력 고정 운영" vs "위험도 기반 우선순위 재배치"
+# ============================================================
+# ⚠️ 아래 함수들은 위의 라우팅 baseline과 별개다. 라우팅 baseline은 "같은 세그먼트를
+# 얼마나 효율적으로 도는가"(거리/연료비 절감)를 비교하고, 여기서는 "zone마다 인력을
+# 얼마나 배치하는가"(인건비+장비/처리비 절감)를 비교한다. 실측은 차귀도(한경면) 1개
+# zone뿐이므로, 이 절감률은 "1/4 zone 실측 + 3/4 zone 추정"을 반드시 함께 표기할 것.
+
+
+def compute_zone_annual_person_days(zone: str) -> float:
+    """zone의 연간 총 투입 인일(person-days) 추정.
+
+    한경면(차귀도)의 실측 근무 패턴(2025년 4,959인일 / 38명, `config.HANGYEONG_PERSON_DAYS_2025`
+    참고)을 그대로 유지한 채, 인원수만 zone별 추정치(`config.ZONE_PERSONNEL_ESTIMATE`)로
+    비례 조정한다. 차귀도 자신은 ratio=1이라 실측치(4,959인일)를 그대로 돌려준다.
+    """
+    ratio = ZONE_PERSONNEL_ESTIMATE[zone] / HANGYEONG_TOTAL_PERSONNEL
+    return HANGYEONG_PERSON_DAYS_2025["total_person_days"] * ratio
+
+
+def compute_zone_annual_labor_cost(zone: str, config: dict = None) -> float:
+    """zone의 '한경면과 동일한 연중 고정 인력 패턴으로 운영' 연간 인건비 추정(원).
+    차귀도는 이 계산이 실측 인건비(400,813,000원)를 그대로 재현한다(반올림 오차만 있음) -
+    daily_wage_per_worker 자체가 이 역산에서 나온 값이기 때문(config.py 참고)."""
+    if config is None:
+        config = CONFIG
+    return compute_zone_annual_person_days(zone) * config["daily_wage_per_worker"]
+
+
+def compute_zone_annual_equipment_disposal_cost(zone: str) -> float:
+    """zone의 장비임차비+처리비 연간 추정(원). 차귀도는 실측(162,594,000원),
+    나머지 3개 zone은 인력규모 비율(labor cost와 동일한 proxy 비율)로 근사한 추정치."""
+    ratio = ZONE_PERSONNEL_ESTIMATE[zone] / HANGYEONG_TOTAL_PERSONNEL
+    return HANGYEONG_EQUIP_DISPOSAL_WON * ratio
+
+
+def compute_zone_annual_total_cost(zone: str, config: dict = None) -> dict:
+    """zone의 '현재처럼 고정 인력 운영' 연간 총비용(인건비+장비/처리비) + 데이터 신뢰도 라벨."""
+    labor = compute_zone_annual_labor_cost(zone, config)
+    equip = compute_zone_annual_equipment_disposal_cost(zone)
+    return {
+        "zone": zone,
+        "labor_won": round(labor),
+        "equipment_disposal_won": round(equip),
+        "total_won": round(labor + equip),
+        "confidence": ZONE_DATA_CONFIDENCE[zone],
+    }
+
+
+def compute_fixed_operation_baseline(zones: list = None, config: dict = None) -> dict:
+    """'현재처럼 zone당 인력 고정 운영'을 지정된 zones(기본: 4개 전부)에 적용했다고
+    가정한 연간 총비용 합계. Scenario A(비교의 기준선)로 사용."""
+    if config is None:
+        config = CONFIG
+    if zones is None:
+        zones = list(ZONE_PERSONNEL_ESTIMATE.keys())
+    per_zone = [compute_zone_annual_total_cost(z, config) for z in zones]
+    return {
+        "per_zone": per_zone,
+        "total_won": sum(z["total_won"] for z in per_zone),
+    }
+
+
+def compare_priority_reallocation(
+    priority_zones: list,
+    reduced_zone_annual_cost: dict,
+    config: dict = None,
+) -> dict:
+    """Scenario A('현재처럼 zone당 인력 고정 운영', 4개 zone 전부) vs
+    Scenario B('위험도 기반 우선순위 재배치': 우선순위 zone은 A와 동일 수준 유지, 나머지
+    zone은 상시인력 대신 축소 운영) 비교.
+
+    Args:
+        priority_zones: 우선순위 유지 대상 zone 목록(예: risk_score 상위 N개,
+            data_loader.filter_priority_zones가 고르는 zone과 동일하게 맞출 것).
+        reduced_zone_annual_cost: {zone: 축소 운영 연간비용(원)} - 우선순위에서 밀린
+            zone에 대해 호출자가 계산한 값을 그대로 받는다(예: OR-Tools 라운드 비용 x
+            연간 점검 횟수 - generate_recommendation.py 참고). 이 함수는 그 값이 어떻게
+            나왔는지 모르고 합산만 하므로, 계산 근거는 호출부에서 반드시 명시해야 한다.
+
+    Returns dict with scenario_a/b 총비용, per-zone 내역, 절감률, 신뢰도 note.
+    """
+    if config is None:
+        config = CONFIG
+    all_zones = list(ZONE_PERSONNEL_ESTIMATE.keys())
+    scenario_a = compute_fixed_operation_baseline(all_zones, config)
+
+    scenario_b_rows = []
+    for zone in all_zones:
+        if zone in priority_zones:
+            row = compute_zone_annual_total_cost(zone, config)
+            row["scenario_b_treatment"] = "우선순위 유지(Scenario A와 동일 수준)"
+        else:
+            if zone not in reduced_zone_annual_cost:
+                raise ValueError(f"{zone}의 reduced_zone_annual_cost가 없습니다")
+            reduced = reduced_zone_annual_cost[zone]
+            row = {
+                "zone": zone,
+                "labor_won": None,
+                "equipment_disposal_won": None,
+                "total_won": round(reduced),
+                "confidence": ZONE_DATA_CONFIDENCE[zone],
+                "scenario_b_treatment": "우선순위 하위 - 상시인력 대신 축소 운영(가정, 계산 근거는 호출부 참고)",
+            }
+        scenario_b_rows.append(row)
+
+    scenario_b_total = sum(r["total_won"] for r in scenario_b_rows)
+    savings_won = scenario_a["total_won"] - scenario_b_total
+    savings_pct = (savings_won / scenario_a["total_won"] * 100) if scenario_a["total_won"] else 0.0
+
+    return {
+        "scenario_a_total_won": scenario_a["total_won"],
+        "scenario_a_per_zone": scenario_a["per_zone"],
+        "scenario_b_total_won": scenario_b_total,
+        "scenario_b_per_zone": scenario_b_rows,
+        "savings_won": savings_won,
+        "savings_pct": round(savings_pct, 1),
+        "note": (
+            "⚠️ 4개 zone 중 차귀도(한경면) 1개 zone만 실측이고 나머지 3개 zone(김녕리·사계리·위미)은 "
+            "정보목록 건수 proxy로 추정한 인력규모 기반 시뮬레이션입니다 - 현재 1/4 zone만 실측 검증됨. "
+            "실측 회신이 추가로 도착하면 config.ZONE_PERSONNEL_ESTIMATE의 해당 zone 값을 교체하고 "
+            "재실행하면 됩니다."
+        ),
+    }
+
+
+def split_reallocation_savings_by_confidence(reallocation_result: dict) -> dict:
+    """compare_priority_reallocation() 결과를 zone 데이터 신뢰도(실측/추정) 기준으로
+    나눠 절감률을 분리 계산.
+
+    "35.3%"라는 합산 절감률 하나만 보면 실측(한경면)과 추정(3개 zone)이 얼마나 섞여
+    있는지 알 수 없다. 이 함수는 세 가지를 함께 반환한다:
+      - "measured": 한경면(차귀도, 실측)만 놓고 봤을 때의 절감률
+      - "estimated": 나머지 3개 zone(김녕리·사계리·위미, 추정) 합산 절감률
+      - "combined": 4개 zone 전체 합산 절감률 (reallocation_result의 기존 값과 동일)
+
+    ⚠️ 차귀도가 우선순위 상위 zone으로 분류돼 Scenario A와 B에서 동일한 비용을
+    유지하는 구성이라면(즉 축소 운영 대상이 아니라면), "measured" 절감률은 0%로
+    나온다 - 이는 계산 오류가 아니라, 이번 시나리오에서 모델링된 절감이 전부
+    추정 zone에서만 발생하고 실측 zone에는 변화가 없다는 사실을 그대로 보여주는
+    것이다. 이 사실 자체가 "35.3%의 근거가 실측이 아니라 추정에 있다"는 중요한
+    정보이므로 리포트에서 숨기지 말 것.
+    """
+    a_by_zone = {r["zone"]: r["total_won"] for r in reallocation_result["scenario_a_per_zone"]}
+    b_by_zone = {r["zone"]: r["total_won"] for r in reallocation_result["scenario_b_per_zone"]}
+
+    measured_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if c.startswith("실측")]
+    estimated_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if not c.startswith("실측")]
+
+    def _bucket(zones: list) -> dict:
+        a_total = sum(a_by_zone[z] for z in zones)
+        b_total = sum(b_by_zone[z] for z in zones)
+        savings = a_total - b_total
+        pct = (savings / a_total * 100) if a_total else 0.0
+        return {
+            "zones": zones,
+            "scenario_a_won": a_total,
+            "scenario_b_won": b_total,
+            "savings_won": savings,
+            "savings_pct": round(pct, 1),
+        }
+
+    return {
+        "measured": _bucket(measured_zones),
+        "estimated": _bucket(estimated_zones),
+        "combined": {
+            "zones": measured_zones + estimated_zones,
+            "scenario_a_won": reallocation_result["scenario_a_total_won"],
+            "scenario_b_won": reallocation_result["scenario_b_total_won"],
+            "savings_won": reallocation_result["savings_won"],
+            "savings_pct": reallocation_result["savings_pct"],
+        },
     }
