@@ -20,6 +20,7 @@
 
 import sys
 import os
+import json
 import datetime
 from pathlib import Path
 
@@ -64,6 +65,7 @@ OUTPUT_DIR = Path("data/processed/optimization")
 MAP_OUTPUT = Path("docs/images/recommended_schedule_map.html")
 SUMMARY_MD = Path("docs/recommendation_summary.md")
 SCHEDULE_CSV = OUTPUT_DIR / "recommended_schedule.csv"
+SAVINGS_JSON = OUTPUT_DIR / "savings_summary.json"
 
 # 가정: 우선순위에서 밀린(risk_score 하위) zone은 연중 상시 인력 대신 "월 1회 점검 수거"로
 # 전환한다고 본다. 실측 근거 없는 가정치 - 근거 문서가 생기면 이 상수만 바꾸면 됨.
@@ -386,6 +388,80 @@ def _write_summary_md(
     print(f"→ {SUMMARY_MD} 저장 완료")
 
 
+def _write_savings_json(
+    ranking: pd.DataFrame,
+    pure_routing_cmp: dict,
+    combined_cmp: dict,
+    labor_cmp: dict,
+    labor_split: dict,
+    reduced_visits: dict,
+) -> None:
+    """recommendation_summary.md 4절과 동일한 계산 결과를 기계 판독 가능한 JSON으로도
+    저장 - scripts/build_map_data.py가 이 파일을 읽어 coastline_map.html에 절감
+    시나리오 카드를 그대로 반영한다. 숫자를 markdown에서 다시 파싱하지 않고, 이미
+    계산된 dict를 그대로 직렬화하므로 두 출력물(md/json)이 항상 같은 값을 가리킨다."""
+    payload = {
+        "note": "⚠️ 현재 1/4 zone(한경면=차귀도)만 실측 검증됨 - 나머지 3개 zone은 추정치",
+        "zones": {
+            row["zone"]: {
+                "priority_rank": int(row["priority_rank"]),
+                "risk_score": float(row["risk_score"]),
+                "confidence": row["confidence"],
+            }
+            for _, row in ranking.iterrows()
+        },
+        "routing_savings": {
+            "pure": {
+                "label": "순수 라우팅 순서 최적화 효과",
+                "segments_compared": pure_routing_cmp["num_segments_compared"],
+                "savings_pct": pure_routing_cmp["savings_pct"],
+                "distance_savings_pct": pure_routing_cmp["distance_savings_pct"],
+                "baseline_cost_won": pure_routing_cmp["baseline_cost_won"],
+                "optimized_cost_won": pure_routing_cmp["optimized_cost_won"],
+                "note": pure_routing_cmp["note"],
+            },
+            "combined_reference": {
+                "label": "필터링+일일제약+라우팅 통합 효과 (참고용, 커버리지 상이)",
+                "baseline_num_segments": combined_cmp["baseline_num_segments"],
+                "optimized_num_segments": combined_cmp["optimized_num_segments"],
+                "savings_pct": combined_cmp["savings_pct"],
+                "distance_savings_pct": combined_cmp["distance_savings_pct"],
+                "baseline_cost_won": combined_cmp["baseline_cost_won"],
+                "optimized_cost_won": combined_cmp["optimized_cost_won"],
+                "note": combined_cmp["note"],
+            },
+        },
+        "labor_savings": {
+            "measured": {
+                "label": "한경면(차귀도, 실측) 단독",
+                **labor_split["measured"],
+            },
+            "estimated": {
+                "label": "나머지 3개 zone(김녕리·사계리·위미, 추정) 합산",
+                **labor_split["estimated"],
+            },
+            "combined": {
+                "label": "전체 4개 zone 합산",
+                **labor_split["combined"],
+            },
+            "note": labor_cmp["note"],
+        },
+        "reduced_visit_zones": {
+            zone: {
+                "per_visit_cost_won": info["per_visit_cost_won"],
+                "visits_per_year": info["visits_per_year"],
+                "annual_cost_won": info["annual_cost_won"],
+                "coverage": f"{info['segments_covered_per_visit']}/{info['segments_total']}",
+            }
+            for zone, info in reduced_visits.items()
+        },
+    }
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    SAVINGS_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"→ {SAVINGS_JSON} 저장 완료")
+
+
 def main() -> None:
     print("=" * 60)
     print("⚠️  현재 1/4 zone(한경면=차귀도)만 실측 검증됨 - 나머지 3개 zone은 추정치")
@@ -480,6 +556,7 @@ def main() -> None:
         ranking, schedule, pure_routing_cmp, combined_cmp, labor_cmp, labor_split,
         reduced_visits, deprioritized_zones, len(segments)
     )
+    _write_savings_json(ranking, pure_routing_cmp, combined_cmp, labor_cmp, labor_split, reduced_visits)
 
     print("\n" + "=" * 60)
     print("완료. 산출물:")
