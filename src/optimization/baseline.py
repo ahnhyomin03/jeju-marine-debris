@@ -2,12 +2,15 @@
 baseline 비용 계산 - "지금 방식이면 비용이 얼마나 드는가"를 근사해서 OR-Tools
 최적화 결과와 절감률을 비교하기 위한 모듈.
 
-⚠️ **4개 zone 중 실측 baseline이 있는 곳은 한경면(=차귀도 zone) 1곳뿐이다**
+⚠️ **4개 zone 중 완전 실측 baseline이 있는 곳은 한경면(=차귀도 zone) 1곳뿐이다**
 (정보공개청구 청구5·6 회신 도착, `config.HANGYEONG_ACTUAL_2025` 참고 - 2025년
-연간 총비용 5.63억원). 나머지 3개 zone(김녕리·사계리·위미)은 아직 예산 회신이
-없어 이 모듈의 `compute_zone_annual_total_cost()` 계열 함수가 한경면 실측
-패턴(인건비 단가·근무일수·장비/처리비 비율)을 인력규모 proxy로 확장한 "추정
-baseline"을 대신 제공한다 - 실측이 아님을 모든 호출부에서 명시할 것.
+연간 총비용 5.63억원). 김녕리(=구좌읍)는 인력 규모(`config.GIMNYEONG_PERSON_DAYS_2025`)만
+제주시 제공 CSV로 실측 반영됐고, 비용단가는 여전히 한경면 실측 단가를 공유하는
+가정이라 하이브리드 상태다 - "measured"가 아니라 "hybrid"로 별도 분류해야 한다
+(`split_reallocation_savings_by_confidence` 참고). 나머지 2개 zone(사계리·위미)은
+아직 예산·인력 회신이 없어 이 모듈의 `compute_zone_annual_total_cost()` 계열 함수가
+한경면 실측 패턴(인건비 단가·근무일수·장비/처리비 비율)을 인력규모 proxy로 확장한
+"추정 baseline"을 대신 제공한다 - 실측이 아님을 모든 호출부에서 명시할 것.
 
 이 파일에는 두 종류의 baseline이 있다:
   1. **라우팅 baseline** (`compute_baseline_cost`/`compare_to_baseline`, 기존):
@@ -31,6 +34,7 @@ from src.optimization.config import (  # noqa: E402
     HANGYEONG_ACTUAL_2025,
     HANGYEONG_PERSON_DAYS_2025,
     HANGYEONG_TOTAL_PERSONNEL,
+    GIMNYEONG_PERSON_DAYS_2025,
     ZONE_PERSONNEL_ESTIMATE,
     ZONE_DATA_CONFIDENCE,
 )
@@ -285,7 +289,16 @@ def compute_zone_annual_person_days(zone: str) -> float:
     한경면(차귀도)의 실측 근무 패턴(2025년 4,959인일 / 38명, `config.HANGYEONG_PERSON_DAYS_2025`
     참고)을 그대로 유지한 채, 인원수만 zone별 추정치(`config.ZONE_PERSONNEL_ESTIMATE`)로
     비례 조정한다. 차귀도 자신은 ratio=1이라 실측치(4,959인일)를 그대로 돌려준다.
+
+    ⚠️ 김녕리(구좌읍)는 예외다 - 한경면의 근무 패턴 비율을 적용하지 않고
+    `config.GIMNYEONG_PERSON_DAYS_2025`(실측 인원 30명 × 구좌읍 자체의 연중 근무일수
+    가정)를 직접 돌려준다. 한경면은 계절에 따라 인력 구성이 바뀌지만(바다환경지킴이
+    3~10월/일시사역 11~2월), 구좌읍 CSV는 그런 계절 구분 없이 연간 단일 인원수만
+    제공하므로 한경면 비율을 그대로 곱하면 구좌읍의 실제 근무 패턴과 무관한 값이
+    나온다 - 그래서 구좌읍 자체 인일수 계산을 따로 쓴다.
     """
+    if zone == "제주 김녕리":
+        return GIMNYEONG_PERSON_DAYS_2025["total_person_days"]
     ratio = ZONE_PERSONNEL_ESTIMATE[zone] / HANGYEONG_TOTAL_PERSONNEL
     return HANGYEONG_PERSON_DAYS_2025["total_person_days"] * ratio
 
@@ -301,7 +314,11 @@ def compute_zone_annual_labor_cost(zone: str, config: dict = None) -> float:
 
 def compute_zone_annual_equipment_disposal_cost(zone: str) -> float:
     """zone의 장비임차비+처리비 연간 추정(원). 차귀도는 실측(162,594,000원),
-    나머지 3개 zone은 인력규모 비율(labor cost와 동일한 proxy 비율)로 근사한 추정치."""
+    나머지 3개 zone(김녕리 포함)은 인력규모 비율(labor cost와 동일한 proxy 비율)로
+    근사한 추정치. ⚠️ 김녕리는 인력 규모 자체는 실측(30명)이지만, 제주시가 제공한
+    예산 자료가 읍면동별로 분리되지 않은 시 전체 통합 예산이라 장비/처리비를
+    독립적으로 뽑아낼 수 없다 - 그래서 이 함수 안에서는 여전히 한경면 비율로
+    근사한 추정치를 쓴다(config.py의 하이브리드 라벨과 일치)."""
     ratio = ZONE_PERSONNEL_ESTIMATE[zone] / HANGYEONG_TOTAL_PERSONNEL
     return HANGYEONG_EQUIP_DISPOSAL_WON * ratio
 
@@ -388,8 +405,9 @@ def compare_priority_reallocation(
         "savings_won": savings_won,
         "savings_pct": round(savings_pct, 1),
         "note": (
-            "⚠️ 4개 zone 중 차귀도(한경면) 1개 zone만 실측이고 나머지 3개 zone(김녕리·사계리·위미)은 "
-            "정보목록 건수 proxy로 추정한 인력규모 기반 시뮬레이션입니다 - 현재 1/4 zone만 실측 검증됨. "
+            "⚠️ 4개 zone 중 차귀도(한경면)만 완전 실측이고, 김녕리(구좌읍)는 인력만 실측+비용단가는 "
+            "한경면과 공유하는 하이브리드입니다. 나머지 2개 zone(사계리·위미)은 정보목록 건수 proxy로 "
+            "추정한 인력규모 기반 시뮬레이션입니다 - 현재 2/4 zone만 실측(또는 하이브리드) 반영됨. "
             "실측 회신이 추가로 도착하면 config.ZONE_PERSONNEL_ESTIMATE의 해당 zone 값을 교체하고 "
             "재실행하면 됩니다."
         ),
@@ -397,27 +415,38 @@ def compare_priority_reallocation(
 
 
 def split_reallocation_savings_by_confidence(reallocation_result: dict) -> dict:
-    """compare_priority_reallocation() 결과를 zone 데이터 신뢰도(실측/추정) 기준으로
-    나눠 절감률을 분리 계산.
+    """compare_priority_reallocation() 결과를 zone 데이터 신뢰도(실측/하이브리드/추정)
+    기준으로 나눠 절감률을 분리 계산.
 
-    "35.3%"라는 합산 절감률 하나만 보면 실측(한경면)과 추정(3개 zone)이 얼마나 섞여
-    있는지 알 수 없다. 이 함수는 세 가지를 함께 반환한다:
-      - "measured": 한경면(차귀도, 실측)만 놓고 봤을 때의 절감률
-      - "estimated": 나머지 3개 zone(김녕리·사계리·위미, 추정) 합산 절감률
+    "35.3%"라는 합산 절감률 하나만 보면 실측(한경면)·하이브리드(김녕리)·추정(2개 zone)이
+    얼마나 섞여 있는지 알 수 없다. 이 함수는 네 가지를 함께 반환한다:
+      - "measured": 한경면(차귀도, 완전 실측)만 놓고 봤을 때의 절감률
+      - "hybrid": 김녕리(구좌읍, 인력은 실측이지만 비용단가는 한경면과 공유하는 가정)만
+        놓고 봤을 때의 절감률 - measured에 합치지 않는다. 인력 규모는 실측이어도
+        비용단가 자체가 독립 검증되지 않았으므로 완전한 실측과 같은 신뢰도로 취급하면
+        안 되기 때문이다.
+      - "estimated": 나머지 zone(사계리·위미, 순수 추정) 합산 절감률
       - "combined": 4개 zone 전체 합산 절감률 (reallocation_result의 기존 값과 동일)
 
     ⚠️ 차귀도가 우선순위 상위 zone으로 분류돼 Scenario A와 B에서 동일한 비용을
     유지하는 구성이라면(즉 축소 운영 대상이 아니라면), "measured" 절감률은 0%로
     나온다 - 이는 계산 오류가 아니라, 이번 시나리오에서 모델링된 절감이 전부
-    추정 zone에서만 발생하고 실측 zone에는 변화가 없다는 사실을 그대로 보여주는
-    것이다. 이 사실 자체가 "35.3%의 근거가 실측이 아니라 추정에 있다"는 중요한
-    정보이므로 리포트에서 숨기지 말 것.
+    추정/하이브리드 zone에서만 발생하고 완전 실측 zone에는 변화가 없다는 사실을
+    그대로 보여주는 것이다. 이 사실 자체가 중요한 정보이므로 리포트에서 숨기지 말 것.
     """
     a_by_zone = {r["zone"]: r["total_won"] for r in reallocation_result["scenario_a_per_zone"]}
     b_by_zone = {r["zone"]: r["total_won"] for r in reallocation_result["scenario_b_per_zone"]}
 
-    measured_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if c.startswith("실측")]
-    estimated_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if not c.startswith("실측")]
+    def _tier(confidence: str) -> str:
+        if "실측" in confidence and "추정" in confidence:
+            return "hybrid"
+        if confidence.startswith("실측"):
+            return "measured"
+        return "estimated"
+
+    measured_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if _tier(c) == "measured"]
+    hybrid_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if _tier(c) == "hybrid"]
+    estimated_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if _tier(c) == "estimated"]
 
     def _bucket(zones: list) -> dict:
         a_total = sum(a_by_zone[z] for z in zones)
@@ -434,9 +463,10 @@ def split_reallocation_savings_by_confidence(reallocation_result: dict) -> dict:
 
     return {
         "measured": _bucket(measured_zones),
+        "hybrid": _bucket(hybrid_zones),
         "estimated": _bucket(estimated_zones),
         "combined": {
-            "zones": measured_zones + estimated_zones,
+            "zones": measured_zones + hybrid_zones + estimated_zones,
             "scenario_a_won": reallocation_result["scenario_a_total_won"],
             "scenario_b_won": reallocation_result["scenario_b_total_won"],
             "savings_won": reallocation_result["savings_won"],

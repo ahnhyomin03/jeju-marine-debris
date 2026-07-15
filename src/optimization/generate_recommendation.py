@@ -5,9 +5,11 @@
 (zone-restricted 차량 제약, 다중 라운드, 민감도 분석)은 그대로 재사용하고,
 그 위에 "실측 인건비 단가"와 "실측/추정 구분 라벨"만 얹는다.
 
-⚠️ **4개 zone(김녕리·사계리·차귀도·위미) 중 실측 검증된 곳은 한경면(=차귀도 zone)
-1곳뿐이다.** 나머지 3개 zone은 정보공개포털 "정보목록 건수"를 활동량 proxy로 삼아
-인력 규모를 추정한 값이며, 이 사실은 아래 모든 출력물(CSV/지도/리포트)에 명시된다.
+⚠️ **4개 zone(김녕리·사계리·차귀도·위미) 중 완전 실측은 한경면(=차귀도 zone) 1곳뿐이다.**
+김녕리(=구좌읍)는 제주시 제공 CSV로 인력 규모·톤수만 실측 반영됐고 비용단가는 한경면과
+공유하는 가정이다(하이브리드). 나머지 2개 zone(사계리·위미)은 정보공개포털 "정보목록 건수"를
+활동량 proxy로 삼아 인력 규모를 추정한 값이며, 이 사실은 아래 모든 출력물(CSV/지도/리포트)에
+명시된다.
 
 실행: python -m src.optimization.generate_recommendation
 (venv 필요 - README_optimization.md의 "실행 방법" 절 참고)
@@ -60,6 +62,7 @@ from src.optimization.run_optimization import (  # noqa: E402
     BASELINE_METHOD,
 )
 from src.optimization.sensitivity import _to_markdown_table  # noqa: E402
+from src.optimization.jejusi_trend import summarize as summarize_jejusi_trend  # noqa: E402
 
 OUTPUT_DIR = Path("data/processed/optimization")
 MAP_OUTPUT = Path("docs/images/recommended_schedule_map.html")
@@ -195,9 +198,10 @@ def _write_summary_md(
         "\"이번 주/이번 달에 어느 구간을, 며칠에 걸쳐, 몇 명 투입해서, 얼마의 비용으로",
         "수거하면 좋은지\"를 계산한 결과다.",
         "",
-        "> ⚠️ **현재 1/4 zone(한경면=차귀도)만 실측 검증됨.** 나머지 3개 zone(김녕리·사계리·위미)은",
-        "> 정보공개포털 \"정보목록 건수\"를 활동량 proxy로 삼아 인력 규모를 추정한 값이며,",
-        "> 실측이 아니다. 이 문서의 모든 수치는 이 한계를 전제로 읽어야 한다.",
+        "> ⚠️ **현재 완전 실측은 1/4 zone(한경면=차귀도)뿐.** 김녕리(구좌읍)는 인력 규모·톤수만",
+        "> 실측이고 비용단가는 한경면과 공유하는 가정이다(하이브리드, 1/4 zone). 나머지 2/4 zone",
+        "> (사계리·위미)은 정보공개포털 \"정보목록 건수\"를 활동량 proxy로 삼아 인력 규모를 추정한",
+        "> 값이며, 실측이 아니다. 이 문서의 모든 수치는 이 한계를 전제로 읽어야 한다.",
         "",
         "## 1. 실측 vs 추정 — 어떤 수치가 실측이고 어떤 게 추정인가",
         "",
@@ -210,17 +214,22 @@ def _write_summary_md(
     ]
     for _, row in ranking.iterrows():
         zone = row["zone"]
-        lines.append(
-            f"| {zone} 투입 인력 규모 | {ZONE_PERSONNEL_ESTIMATE[zone]}명 | {ZONE_DATA_CONFIDENCE[zone]} | "
-            + (
-                f"{ZONE_TO_MYEON[zone]} 정보공개청구 회신"
-                if ZONE_DATA_CONFIDENCE[zone].startswith("실측")
-                else f"정보목록 {ZONE_INFO_LIST_COUNT[zone]}건 (한경면 50건 대비 비율) proxy"
+        confidence = ZONE_DATA_CONFIDENCE[zone]
+        if "실측" in confidence and "추정" in confidence:
+            # 하이브리드(현재 김녕리뿐): 정보공개청구가 아니라 제주시 제공 CSV가 출처.
+            source = (
+                "제주시 제공 CSV(바다환경지킴이_읍면동별_인원수.csv, 2025) - 인력·톤수는 실측, "
+                "1인 1일 비용단가는 한경면 정보공개청구 실측치를 공유 가정"
             )
-            + " |"
-        )
+        elif confidence.startswith("실측"):
+            source = f"{ZONE_TO_MYEON[zone]} 정보공개청구 회신"
+        else:
+            source = f"정보목록 {ZONE_INFO_LIST_COUNT[zone]}건 (한경면 50건 대비 비율) proxy"
+        lines.append(f"| {zone} 투입 인력 규모 | {ZONE_PERSONNEL_ESTIMATE[zone]}명 | {confidence} | {source} |")
     lines += [
-        "| 차량 대수·적재용량·집하장 좌표·연료비 등 나머지 VRP 파라미터 | config.py 참고 | 가정치 | "
+        "| 집하장 좌표 - 한경면(차귀도)·구좌읍(김녕리) | config.py 참고 | 실측(Google Places 지오코딩, 지번주소 기반 ±수십m 오차 가능) | "
+        "제주시 제공 주소(해양쓰레기_집하장_위치.csv) 지오코딩 |",
+        "| 차량 대수·적재용량·집하장 좌표(사계리·위미)·연료비 등 나머지 VRP 파라미터 | config.py 참고 | 가정치 | "
         "출처 없음 - README_optimization.md 매핑표 참고 |",
         "",
         "## 2. zone 우선순위 (risk_score 기준)",
@@ -303,31 +312,37 @@ def _write_summary_md(
         "",
         "> ⚠️ **한경면 수치가 실측과 일치하는 것은 모델이 한경면의 실측 예산 항목을 입력값으로 "
         "직접 사용했기 때문이며, 이는 모델의 예측 정확도를 검증한 것이 아니라 계산 로직에 오류가 "
-        "없음을 확인한 것이다.** 다른 3개 zone(김녕리·사계리·위미)에 대한 결과는 아직 독립적으로 "
-        "검증되지 않았다.",
+        "없음을 확인한 것이다.** 김녕리(구좌읍)는 인력 규모만 실측이고 비용단가는 한경면과 공유하는 "
+        "가정이라 완전한 실측으로 보지 않는다(하이브리드로 별도 표시). 사계리·위미에 대한 결과는 "
+        "아직 독립적으로 검증되지 않았다.",
         "",
-        "\"35.3%\"라는 합산 절감률 하나만 보면 이 중 실측(한경면)과 추정(3개 zone)이 얼마나 섞여 있는지 "
-        "알 수 없다. 아래에서 세 구간으로 분리했다:",
+        f"\"{labor_split['combined']['savings_pct']}%\"라는 합산 절감률 하나만 보면 이 중 완전 실측(한경면)·"
+        "하이브리드(김녕리)·순수 추정(사계리·위미)이 얼마나 섞여 있는지 알 수 없다. 아래에서 세 구간으로 "
+        "분리했다:",
         "",
         "| 구분 | Scenario A(원) | Scenario B(원) | 절감액(원) | 절감률 |",
         "|---|---|---|---|---|",
-        f"| 한경면(차귀도, **실측**) 단독 | {labor_split['measured']['scenario_a_won']:,} | "
+        f"| 한경면(차귀도, **완전 실측**) 단독 | {labor_split['measured']['scenario_a_won']:,} | "
         f"{labor_split['measured']['scenario_b_won']:,} | {labor_split['measured']['savings_won']:,} | "
         f"**{labor_split['measured']['savings_pct']}%** |",
-        f"| 나머지 3개 zone(김녕리·사계리·위미, **추정**) 합산 | {labor_split['estimated']['scenario_a_won']:,} | "
+        f"| 김녕리(구좌, **하이브리드** - 인력 실측/단가 공유가정) 단독 | {labor_split['hybrid']['scenario_a_won']:,} | "
+        f"{labor_split['hybrid']['scenario_b_won']:,} | {labor_split['hybrid']['savings_won']:,} | "
+        f"**{labor_split['hybrid']['savings_pct']}%** |",
+        f"| 나머지 2개 zone(사계리·위미, **순수 추정**) 합산 | {labor_split['estimated']['scenario_a_won']:,} | "
         f"{labor_split['estimated']['scenario_b_won']:,} | {labor_split['estimated']['savings_won']:,} | "
         f"**{labor_split['estimated']['savings_pct']}%** |",
         f"| 전체 4개 zone 합산 (기존 헤드라인 수치) | {labor_split['combined']['scenario_a_won']:,} | "
         f"{labor_split['combined']['scenario_b_won']:,} | {labor_split['combined']['savings_won']:,} | "
         f"**{labor_split['combined']['savings_pct']}%** |",
         "",
-        f"**한경면(실측) 단독 절감률이 {labor_split['measured']['savings_pct']}%인 이유**: 이번 라운드에서 "
-        "차귀도는 우선순위 상위 zone으로 분류돼 Scenario A와 B 모두 동일한 수준(연중 고정 인력)을 "
-        "유지하기 때문이다 - 계산 오류가 아니라 \"이번 시나리오에서는 실측 검증된 zone에 변화가 "
-        f"없다\"는 사실 그대로다. 반대로 전체 절감액({labor_split['combined']['savings_won']:,}원)은 "
-        f"추정 3개 zone 합산 절감액({labor_split['estimated']['savings_won']:,}원)과 정확히 같다 - 즉 "
-        "**\"35.3%\" 절감의 100%가 아직 독립 검증되지 않은 추정치에서 나온다.** 이 사실을 발표/보고서에서 "
-        "숨기지 말 것.",
+        f"**한경면(완전 실측) 단독 절감률이 {labor_split['measured']['savings_pct']}%, 김녕리(하이브리드) 단독 "
+        f"절감률이 {labor_split['hybrid']['savings_pct']}%인 이유**: 이번 라운드에서 차귀도·김녕리 둘 다 "
+        "우선순위 상위 zone(top 2)으로 분류돼 Scenario A와 B 모두 동일한 수준(연중 고정 인력)을 유지하기 "
+        "때문이다 - 계산 오류가 아니라 \"이번 시나리오에서는 실측/하이브리드 zone에 변화가 없다\"는 사실 "
+        f"그대로다. 반대로 전체 절감액({labor_split['combined']['savings_won']:,}원)은 순수 추정 2개 zone "
+        f"합산 절감액({labor_split['estimated']['savings_won']:,}원)과 정확히 같다 - 즉 "
+        f"**\"{labor_split['combined']['savings_pct']}%\" 절감의 100%가 순수 추정치(사계리·위미)에서 나온다.** "
+        "이 사실을 발표/보고서에서 숨기지 말 것.",
         "",
         f"{labor_cmp['note']}",
         "",
@@ -355,37 +370,106 @@ def _write_summary_md(
     lines += [
         "## 5. 한계와 정보공개청구 추가 회신 도착 시 교체 가이드",
         "",
-        "이 리포트의 수치 중 실측은 **한경면(=차귀도 zone) 인건비 단가와 2025년 연간 총비용뿐**이다.",
-        "나머지는 전부 추정 또는 가정이다. 아래는 `README_optimization.md`의 기존 매핑표를 이번 작업",
-        "결과로 갱신·확장한 것이다 - 새 회신이 오면 표시된 파일의 해당 값만 교체하고 스크립트를",
-        "재실행하면 나머지 파이프라인은 코드 수정 없이 그대로 동작한다.",
+        "이 리포트의 수치 중 완전 실측은 **한경면(=차귀도 zone) 인건비 단가와 2025년 연간 총비용뿐**이다.",
+        "김녕리(=구좌읍)는 인력 규모·톤수만 제주시 제공 CSV로 실측 반영됐고 비용단가는 한경면과 공유하는",
+        "가정이다(하이브리드). 나머지는 전부 추정 또는 가정이다. 아래는 `README_optimization.md`의 기존",
+        "매핑표를 이번 작업 결과로 갱신·확장한 것이다 - 새 회신/자료가 오면 표시된 파일의 해당 값만",
+        "교체하고 스크립트를 재실행하면 나머지 파이프라인은 코드 수정 없이 그대로 동작한다.",
         "",
-        "| 교체 대상 | 현재 상태 | 어느 파일의 어느 값 | 교체할 정보공개청구 |",
+        "| 교체 대상 | 현재 상태 | 어느 파일의 어느 값 | 교체할 정보공개청구/자료 |",
         "|---|---|---|---|",
-        f"| 김녕리(구좌읍) 인력 규모 | 추정 {ZONE_PERSONNEL_ESTIMATE['제주 김녕리']}명"
-        f"(정보목록 {ZONE_INFO_LIST_COUNT['제주 김녕리']}건 proxy) | "
-        "`config.ZONE_INFO_LIST_COUNT`/`ZONE_PERSONNEL_ESTIMATE`의 '제주 김녕리' | 구좌읍 청구5(인력/인건비) |",
+        f"| 김녕리(구좌읍) 인력 규모 | ✅ **반영됨**: 실측 {ZONE_PERSONNEL_ESTIMATE['제주 김녕리']}명"
+        "(제주시 제공 CSV, 2025) | `config.GIMNYEONG_ACTUAL_2025`/`ZONE_PERSONNEL_ESTIMATE`의 '제주 김녕리' | "
+        "~~구좌읍 청구5(인력/인건비)~~ 완료 |",
+        f"| 김녕리 1인 1일 비용단가 | 미반영 - 한경면 단가(80,825원/인일) 공유 가정 | "
+        "`config.CONFIG['daily_wage_per_worker']` (zone별로 분리 안 됨) | 제주시 예산 자료가 읍면동별로 "
+        "분리돼야 함(현재 시 전체 통합 예산이라 불가) - 구좌읍 청구5(인건비) 회신 필요 |",
         f"| 사계리(안덕면) 인력 규모 | 추정 {ZONE_PERSONNEL_ESTIMATE['제주 사계리']}명"
         f"(정보목록 {ZONE_INFO_LIST_COUNT['제주 사계리']}건 proxy) | 〃 '제주 사계리' | 안덕면 청구5(인력/인건비) |",
         f"| 위미(남원읍) 인력 규모 | 추정 {ZONE_PERSONNEL_ESTIMATE['제주 위미']}명"
         f"(정보목록 {ZONE_INFO_LIST_COUNT['제주 위미']}건 proxy) | 〃 '제주 위미' | "
         "남원읍 청구5(인력/인건비) - 근로계약 문서(87두4314) 존재 확인됨, 최우선 |",
         "| 인건비 단가가 zone마다 다를 가능성 | 한경면 단가(80,825원/인일)를 전 zone 공통 가정 | `config.CONFIG['daily_wage_per_worker']` | 각 읍면동 청구5 회신으로 zone별 단가 분리 확인 시 `daily_wage_per_worker`를 zone별 dict로 확장 필요 |",
-        "| 다른 3개 zone의 실측 예산(장비임차비+처리비) | 한경면 실측 비율로 proxy 확장 | `baseline.compute_zone_annual_equipment_disposal_cost` | 각 읍면동 청구6(예산집행) 회신 |",
+        "| 다른 3개 zone의 실측 예산(장비임차비+처리비) | 한경면 실측 비율로 proxy 확장(김녕리 포함 - 예산이 시 전체 통합이라 분리 불가) | `baseline.compute_zone_annual_equipment_disposal_cost` | 각 읍면동 청구6(예산집행) 회신 - 김녕리는 구좌읍만 분리된 예산 자료 필요 |",
         "| 축소 운영 방문 횟수(연 12회 가정) | 근거 없는 가정치 | `generate_recommendation.REDUCED_VISITS_PER_YEAR` | 실제 저위험 zone 수거 주기 관련 문서(있다면) |",
         "| 차귀도 배편비용(20,000원) 단위 미확인 | 계산에 미반영 | `config.HANGYEONG_ACTUAL_2025['차귀도_배편비용']` | 한경면 회신 원문 재확인 (1인당 vs 대절당) |",
-        "| 차량 대수·적재용량·집하장 좌표 등 | 잠정 가정치 | `config.py` PROVISIONAL_PARAMS | README_optimization.md 기존 매핑표 참고 (청구4 등) |",
+        "| 집하장 좌표 - 한경면(차귀도)·구좌읍(김녕리) | ✅ **반영됨**: Google Places 지오코딩 실좌표를 `PROVISIONAL_DEPOTS`에 직접 반영(±수십m 오차 가능, 지번주소 기반) | `config.JEJUSI_DEPOT_COORDS`/`PROVISIONAL_DEPOTS` | ~~수동 지오코딩~~ 완료 |",
+        "| 집하장 좌표 - 사계리(안덕면)·위미(남원읍) | 미반영 - 9개 집하장 목록(제주시 관할)에 없음(안덕면·남원읍은 서귀포시 관할이라 별도 자료 필요), 잠정 좌표 유지 | `config.PROVISIONAL_DEPOTS` | 안덕면·남원읍 집하장 위치 자료 필요 |",
+        "| 차량 대수·적재용량 등 | 잠정 가정치 | `config.py` PROVISIONAL_PARAMS | README_optimization.md 기존 매핑표 참고 (청구4 등) |",
         "",
-        "**대회 발표 관점**: 이 프로젝트는 \"4개 zone 중 1개만 실측 검증됐다\"는 사실을 숨기지 않고,",
-        "실측 zone(차귀도)에서는 계산이 실측치와 정확히 일치함을 보여주는 것으로 방법론의 정합성을",
-        "증명하며, 나머지 3개 zone은 명시적으로 라벨링된 추정치로 제시하는 \"정직한 불확실성\" 접근을",
-        "취한다.",
+        "**대회 발표 관점**: 이 프로젝트는 \"4개 zone 중 완전 실측은 1개, 하이브리드 1개뿐이다\"라는 사실을",
+        "숨기지 않고, 실측 zone(차귀도)에서는 계산이 실측치와 정확히 일치함을 보여주는 것으로 방법론의",
+        "정합성을 증명하며, 하이브리드 zone(김녕리)은 어느 부분이 실측이고 어느 부분이 가정인지 분리해서",
+        "제시하고, 나머지 2개 zone은 명시적으로 라벨링된 추정치로 제시하는 \"정직한 불확실성\" 접근을 취한다.",
         "",
     ]
+
+    lines += _build_jejusi_trend_section()
 
     SUMMARY_MD.parent.mkdir(parents=True, exist_ok=True)
     SUMMARY_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"→ {SUMMARY_MD} 저장 완료")
+
+
+def _build_jejusi_trend_section() -> list:
+    """제주시 제공 월별 수거현황 CSV 기반 계절성/연도별 추세 분석 섹션(참고, 신규).
+
+    ⚠️ 이 섹션의 분석 결과는 스케줄링(추천 수거일 배정)에 아직 반영되지 않는다 -
+    반영 여부는 별도 검토 대상이라는 점을 리포트에도 명시한다."""
+    trend = summarize_jejusi_trend()
+    gj = trend["gimnyeong_seasonality"]
+    hg = trend["hangyeong_seasonality"]
+    yearly = trend["yearly_trend"]
+
+    lines = [
+        "## 6. 제주시 전체 월별/연도별 수거량 추세 (참고, 신규)",
+        "",
+        "제주시가 제공한 `제주시_읍면동별_월별_해양쓰레기_수거현황.csv`(2020~2026, 14개 읍면동)로 "
+        "구좌읍(김녕리 zone)·한경면(차귀도 zone)의 월별 계절성과, 제주시 전체 연도별 총량 추세를 "
+        "분석했다. ⚠️ **이 분석 결과는 아직 스케줄링(추천 수거일 배정)에 반영하지 않았다** - "
+        "월별 가중치로 실제 반영하려면 별도 설계/검증이 필요하다는 게 이번 분석의 결론이고, 아래는 "
+        "분석 결과 리포팅에 그친다.",
+        "",
+        "### 6-1. 구좌읍·한경면 월별 계절성",
+        "",
+        f"2020~2025년(완결 연도, 2026년은 4월까지만 있어 제외) 월별 수거량 비중(%)을 합산한 결과, "
+        f"두 지역 모두 **겨울철(1~2월)에 뚜렷하게 몰리고 여름철(6~9월)에 가장 낮은** 동일한 계절성을 "
+        "보인다 - 관광 성수기(여름)가 아니라 겨울철 북서계절풍/파랑에 의한 해안 표착 쓰레기 증가와 "
+        "일치하는 패턴으로 보이나, 이 리포트는 원인을 검증하지 않았고 관측된 패턴만 기술한다.",
+        "",
+        "| 지역 | 성수기(비중 최대) | 비수기(비중 최소) | 성수기/균등분배 배율 |",
+        "|---|---|---|---|",
+        f"| 구좌읍(김녕리 zone) | {gj['peak_month']} ({gj['peak_share_pct']}%) | "
+        f"{gj['trough_month']} ({gj['trough_share_pct']}%) | {gj['peak_to_uniform_ratio']}배 |",
+        f"| 한경면(차귀도 zone) | {hg['peak_month']} ({hg['peak_share_pct']}%) | "
+        f"{hg['trough_month']} ({hg['trough_share_pct']}%) | {hg['peak_to_uniform_ratio']}배 |",
+        "",
+        "⚠️ 이 계절성이 확인됐다고 해서 `generate_recommendation.py`의 스케줄링을 지금 바꾸지는 "
+        "않았다 - risk_score는 여전히 zone 단위 고정값이라 월별 가중치를 어떻게 결합할지(예: "
+        "risk_score × 해당 월 비중으로 우선순위 재계산할지, 혹은 별도 계절 보정 계수를 둘지)는 "
+        "설계 검토가 필요하다. 향후 반영 시 이 표의 `monthly_share_pct`(`jejusi_trend.compute_myeon_seasonality` "
+        "반환값)를 월별 가중치 후보로 쓸 수 있다.",
+        "",
+        "### 6-2. 제주시 전체 연도별 수거량 추세 (baseline 비교 맥락)",
+        "",
+    ]
+
+    yearly_rows = "\n".join(
+        f"| {int(r['연도'])} | {r['계']:,.1f} |" for _, r in yearly.iterrows()
+    )
+    lines += [
+        "| 연도 | 제주시 전체 수거량(톤) |",
+        "|---|---|",
+        yearly_rows,
+        "",
+        "2021년(15,924톤)이 다른 해 대비 두드러지게 높고, 2022~2025년은 대체로 4,700~6,100톤 "
+        "범위에서 등락한다 - 뚜렷한 증가 또는 감소 추세라기보다는 연도별 변동성이 큰 패턴에 가깝다 "
+        "(2026년은 4월까지 누계 1,838.2톤으로 진행 중인 값이라 연간 비교에서 제외했다). 이 프로젝트의 "
+        "baseline/절감 시나리오(4절)는 특정 라운드(2026-07-15~17) 스냅샷 기준이므로, 이 연도별 변동성을 "
+        "감안하면 절감률 수치를 \"매년 반복되는 고정값\"으로 해석하지 않도록 주의해야 한다.",
+        "",
+    ]
+    return lines
 
 
 def _write_savings_json(
@@ -401,7 +485,7 @@ def _write_savings_json(
     시나리오 카드를 그대로 반영한다. 숫자를 markdown에서 다시 파싱하지 않고, 이미
     계산된 dict를 그대로 직렬화하므로 두 출력물(md/json)이 항상 같은 값을 가리킨다."""
     payload = {
-        "note": "⚠️ 현재 1/4 zone(한경면=차귀도)만 실측 검증됨 - 나머지 3개 zone은 추정치",
+        "note": "⚠️ 완전 실측 1/4 zone(차귀도), 하이브리드 1/4 zone(김녕리, 인력만 실측) - 나머지 2개 zone(사계리·위미)은 추정치",
         "zones": {
             row["zone"]: {
                 "priority_rank": int(row["priority_rank"]),
@@ -433,11 +517,15 @@ def _write_savings_json(
         },
         "labor_savings": {
             "measured": {
-                "label": "한경면(차귀도, 실측) 단독",
+                "label": "한경면(차귀도, 완전 실측) 단독",
                 **labor_split["measured"],
             },
+            "hybrid": {
+                "label": "김녕리(구좌, 하이브리드 - 인력 실측/단가 공유가정) 단독",
+                **labor_split["hybrid"],
+            },
             "estimated": {
-                "label": "나머지 3개 zone(김녕리·사계리·위미, 추정) 합산",
+                "label": "나머지 2개 zone(사계리·위미, 순수 추정) 합산",
                 **labor_split["estimated"],
             },
             "combined": {
@@ -464,7 +552,7 @@ def _write_savings_json(
 
 def main() -> None:
     print("=" * 60)
-    print("⚠️  현재 1/4 zone(한경면=차귀도)만 실측 검증됨 - 나머지 3개 zone은 추정치")
+    print("⚠️  완전 실측 1/4 zone(차귀도), 하이브리드 1/4 zone(김녕리, 인력만 실측) - 나머지 2개 zone(사계리·위미)은 추정치")
     print("=" * 60)
     describe_data_confidence()
 
@@ -516,7 +604,8 @@ def main() -> None:
 
     first_round = round_results[0]
     confidence_note = (
-        "⚠️ 현재 1/4 zone(차귀도=한경면)만 실측. 나머지 3개 zone은 정보목록 건수 proxy 추정치."
+        "⚠️ 완전 실측 1/4 zone(차귀도=한경면), 하이브리드 1/4 zone(김녕리=구좌읍, 인력만 실측). "
+        "나머지 2개 zone(사계리·위미)은 정보목록 건수 proxy 추정치."
     )
     plot_routes_folium(
         first_round, first_round["nodes"], output_path=str(MAP_OUTPUT), confidence_note=confidence_note
@@ -548,8 +637,9 @@ def main() -> None:
     )
     print(
         f"  [인력운영 절감] 전체 {labor_cmp['savings_pct']}% "
-        f"(한경면 실측 단독 {labor_split['measured']['savings_pct']}%, "
-        f"나머지 3zone 추정 합산 {labor_split['estimated']['savings_pct']}%)"
+        f"(한경면 완전실측 단독 {labor_split['measured']['savings_pct']}%, "
+        f"김녕리 하이브리드 단독 {labor_split['hybrid']['savings_pct']}%, "
+        f"나머지 2zone 순수추정 합산 {labor_split['estimated']['savings_pct']}%)"
     )
 
     _write_summary_md(
@@ -565,8 +655,9 @@ def main() -> None:
     print(f"  - {MAP_OUTPUT}")
     print(f"  - {SUMMARY_MD}")
     print(
-        "⚠️  daily_wage_per_worker 및 차귀도 zone 비용은 실측, 나머지 3개 zone 인력규모와 "
-        "그로부터 파생된 값은 전부 proxy 추정치입니다 (README_optimization.md 참고)"
+        "⚠️  daily_wage_per_worker 및 차귀도 zone 비용은 완전 실측, 김녕리 zone은 인력·톤수만 실측"
+        "(비용단가는 공유 가정 - 하이브리드), 나머지 2개 zone(사계리·위미) 인력규모와 그로부터 "
+        "파생된 값은 전부 proxy 추정치입니다 (README_optimization.md 참고)"
     )
 
 

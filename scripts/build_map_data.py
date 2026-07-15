@@ -121,7 +121,16 @@ def build_zone_info(zone_order: list, segments: pd.DataFrame, schedule: pd.DataF
         ]
 
         confidence_label = savings_zones.get(zone, {}).get("confidence", "")
-        is_measured = confidence_label.startswith("실측")
+        # 3단계 신뢰도: 완전 실측(measured) / 일부 실측+일부 추정(hybrid, 예: 김녕리) / 순수 추정(estimated).
+        # 문자열에 "실측"과 "추정"이 둘 다 있으면 하이브리드로 분류 - config.ZONE_DATA_CONFIDENCE에
+        # 의존하지 않고 라벨 텍스트만으로 판단해서 이 스크립트가 계속 savings_summary.json만 읽는
+        # 기존 구조(별도 config import 없음)를 유지한다.
+        if "실측" in confidence_label and "추정" in confidence_label:
+            confidence_tier = "hybrid"
+        elif confidence_label.startswith("실측"):
+            confidence_tier = "measured"
+        else:
+            confidence_tier = "estimated"
 
         reduced = None
         if zone in reduced_visit_zones:
@@ -137,8 +146,8 @@ def build_zone_info(zone_order: list, segments: pd.DataFrame, schedule: pd.DataF
             "rank": rank,
             "risk": round(float(zone_risk[zone]), 3),
             "grade": zone_grade[zone],
-            "confidence": "measured" if is_measured else "estimated",
-            "confidenceLabel": confidence_label or ("실측" if is_measured else "추정"),
+            "confidence": confidence_tier,
+            "confidenceLabel": confidence_label or {"measured": "실측", "hybrid": "하이브리드", "estimated": "추정"}[confidence_tier],
             "totalSegments": int(zone_total_segments[zone]),
             "visits": visits,
             "reduced": reduced,
