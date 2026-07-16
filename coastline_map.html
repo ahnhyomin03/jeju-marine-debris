@@ -8,223 +8,253 @@
 <body>
 <style>
   :root{
-    --bg:#e7eef0; --panel:#ffffff; --panel-2:#f3f7f8; --sea:#dde8ea;
-    --ink:#0d1f27; --muted:#5c757e; --line:#d0dcde; --line-soft:#e2ebec;
-    --accent:#0f9c92;
-    --c0:#0f9c92; --c1:#e2704a; --c2:#7d78c4;
-    --ok:#2f9e6b; --ok-bg:#e5f3ec; --no:#c85543; --no-bg:#f7e7e3;
-    --warn:#b8892b; --warn-bg:#f6ecd8;
-    /* risk ramp: 위험도 낮음->높음, 단일 색조(teal) 단계 - 기존 --accent를 최고단계로 재사용 */
-    --risk-0:#bfe4de; --risk-1:#8ccec4; --risk-2:#48b0a1; --risk-3:#0f9c92;
-    --shadow:0 1px 2px rgba(13,31,39,.06),0 8px 24px rgba(13,31,39,.06);
+    /* ---- page chrome (paper / light) ---- */
+    --paper:#eae3d2; --panel:#f6f2e7; --panel-2:#eee7d6;
+    --ink:#211c15; --muted:#6c6152; --line:#d9cdb2; --line-soft-page:#e4dbc3;
+    --tide:#2f6e68; --tide-deep:#163936; --amber:#a2792d; --rust:#a3522c;
+    --ok:#3c7a5c; --ok-bg:#e3ede4; --amber-bg:#f1e6cd; --rust-bg:#f4e1d4;
+    --shadow:0 1px 2px rgba(33,28,21,.05),0 12px 30px rgba(33,28,21,.09);
     --mono:ui-monospace,"SFMono-Regular",Menlo,monospace;
     --sans:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-  }
-  @media (prefers-color-scheme:dark){
-    :root{
-      --bg:#08131a; --panel:#0e1e28; --panel-2:#0b1922; --sea:#071119;
-      --ink:#e7eff2; --muted:#7e99a3; --line:#1d3542; --line-soft:#152730;
-      --accent:#2fd3c4;
-      --c0:#2fd3c4; --c1:#ff9166; --c2:#a9a4ee;
-      --ok:#4fca8f; --ok-bg:#0f2a20; --no:#f07f68; --no-bg:#2c1712;
-      --warn:#e0ac4f; --warn-bg:#2e230f;
-      --risk-0:#1c3a36; --risk-1:#2a5a52; --risk-2:#279c8c; --risk-3:#2fd3c4;
-      --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
-    }
-  }
-  :root[data-theme="light"]{
-    --bg:#e7eef0; --panel:#ffffff; --panel-2:#f3f7f8; --sea:#dde8ea;
-    --ink:#0d1f27; --muted:#5c757e; --line:#d0dcde; --line-soft:#e2ebec;
-    --accent:#0f9c92; --c0:#0f9c92; --c1:#e2704a; --c2:#7d78c4;
-    --ok:#2f9e6b; --ok-bg:#e5f3ec; --no:#c85543; --no-bg:#f7e7e3;
-    --warn:#b8892b; --warn-bg:#f6ecd8;
-    --risk-0:#bfe4de; --risk-1:#8ccec4; --risk-2:#48b0a1; --risk-3:#0f9c92;
-    --shadow:0 1px 2px rgba(13,31,39,.06),0 8px 24px rgba(13,31,39,.06);
+
+    /* ---- hero map: always dark basalt, independent of page theme ---- */
+    --basalt:#161c19; --basalt-2:#1e2622;
+    --c0:#4fb3a6; --c1:#e08a5b; --c2:#8f9bd1;
+    --risk-0:#264c46; --risk-1:#3d746b; --risk-2:#59a293; --risk-3:#82d9c5;
+    --line-soft:rgba(238,231,214,.13);
+    --hud-bg:rgba(20,26,23,.66); --hud-line:rgba(238,231,214,.16);
+    --hud-ink:#efe8d7; --hud-muted:rgba(238,231,214,.6);
   }
   :root[data-theme="dark"]{
-    --bg:#08131a; --panel:#0e1e28; --panel-2:#0b1922; --sea:#071119;
-    --ink:#e7eff2; --muted:#7e99a3; --line:#1d3542; --line-soft:#152730;
-    --accent:#2fd3c4; --c0:#2fd3c4; --c1:#ff9166; --c2:#a9a4ee;
-    --ok:#4fca8f; --ok-bg:#0f2a20; --no:#f07f68; --no-bg:#2c1712;
-    --warn:#e0ac4f; --warn-bg:#2e230f;
-    --risk-0:#1c3a36; --risk-1:#2a5a52; --risk-2:#279c8c; --risk-3:#2fd3c4;
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+    --paper:#131009; --panel:#1a1610; --panel-2:#211b13;
+    --ink:#f0e7d4; --muted:#a89a80; --line:#332b1e; --line-soft-page:#291f15;
+    --shadow:0 1px 2px rgba(0,0,0,.5),0 14px 34px rgba(0,0,0,.4);
+  }
+  @media (prefers-color-scheme:dark){
+    :root:not([data-theme="light"]){
+      --paper:#131009; --panel:#1a1610; --panel-2:#211b13;
+      --ink:#f0e7d4; --muted:#a89a80; --line:#332b1e; --line-soft-page:#291f15;
+      --shadow:0 1px 2px rgba(0,0,0,.5),0 14px 34px rgba(0,0,0,.4);
+    }
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+  html{background:var(--basalt)}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);
     line-height:1.5;-webkit-font-smoothing:antialiased}
-  .wrap{max-width:1180px;margin:0 auto;padding:28px 22px 40px}
-  header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 20px;
-    justify-content:space-between;margin-bottom:20px}
-  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;
-    text-transform:uppercase;color:var(--accent);margin:0 0 8px}
-  h1{font-size:clamp(26px,4.2vw,40px);line-height:1.04;margin:0;font-weight:800;
-    letter-spacing:-.02em;text-wrap:balance}
-  .sub{color:var(--muted);margin:8px 0 0;max-width:52ch;font-size:14.5px}
-  .layout{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
-  @media (max-width:760px){.layout{grid-template-columns:1fr}}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
-    box-shadow:var(--shadow)}
-  aside{display:flex;flex-direction:column;gap:14px}
-  .card.pad{padding:16px 16px 18px}
-  .card h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--muted);margin:0 0 12px;font-weight:700}
-  .legend{display:flex;flex-direction:column;gap:2px}
-  .lg{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;
-    cursor:pointer;border:1px solid transparent;transition:background .15s,border-color .15s}
-  .lg:hover{background:var(--panel-2)}
-  .lg[aria-pressed="false"]{opacity:.38}
-  .lg .sw{width:12px;height:12px;border-radius:3px;flex:none}
-  .lg .nm{font-size:13.5px;font-weight:600}
-  .lg .ct{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--muted);
+  .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--hud-muted);margin:0 0 6px}
+
+  /* ================= HERO MAP ================= */
+  .hero-map{position:relative;overflow:hidden;background:
+      radial-gradient(120% 90% at 78% 8%, var(--basalt-2), var(--basalt) 62%);
+    height:clamp(560px,86vh,1040px);width:100%}
+  .hero-map canvas{position:absolute;inset:0;width:100%;height:100%}
+  .hud{position:absolute;left:18px;right:18px;z-index:3;pointer-events:none}
+  .hud-top{top:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+  .hud-title{pointer-events:auto;max-width:56ch}
+  .hud-title h1{margin:0;font-size:clamp(22px,3.1vw,34px);line-height:1.08;font-weight:800;
+    letter-spacing:-.02em;color:var(--hud-ink);text-wrap:balance}
+  .hud-title p{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:var(--hud-muted);max-width:50ch}
+  .hud-title p b{color:var(--hud-ink);font-weight:700}
+  .hud-controls{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .maptag{font-family:var(--mono);font-size:10.5px;color:var(--hud-muted);
+    background:var(--hud-bg);backdrop-filter:blur(6px);padding:5px 9px;border-radius:7px;
+    border:1px solid var(--hud-line);white-space:nowrap}
+  .modebar{display:flex;gap:5px;background:var(--hud-bg);backdrop-filter:blur(6px);
+    border:1px solid var(--hud-line);border-radius:9px;padding:3px}
+  .modebtn{font-family:var(--mono);font-size:10.5px;padding:6px 10px;border-radius:7px;
+    border:0;background:transparent;color:var(--hud-muted);cursor:pointer;
+    transition:background .15s,color .15s}
+  .modebtn[aria-pressed="true"]{background:var(--risk-3);color:#0e1512;font-weight:700}
+  .tbtn{font-family:var(--mono);font-size:11px;color:var(--hud-muted);cursor:pointer;
+    background:var(--hud-bg);backdrop-filter:blur(6px);border:1px solid var(--hud-line);
+    padding:6px 10px;border-radius:9px}
+  .tbtn:hover{color:var(--hud-ink);border-color:var(--risk-3)}
+
+  .hud-bottom{bottom:16px}
+  .legend-strip{pointer-events:auto;display:flex;flex-wrap:wrap;gap:6px}
+  .legend-strip .lg{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;
+    cursor:pointer;background:var(--hud-bg);backdrop-filter:blur(6px);
+    border:1px solid var(--hud-line);transition:opacity .15s}
+  .legend-strip .lg[aria-pressed="false"]{opacity:.32}
+  .legend-strip .lg .sw{width:10px;height:10px;border-radius:3px;flex:none}
+  .legend-strip .lg .meta{display:flex;flex-direction:column;gap:1px}
+  .legend-strip .lg .row1{display:flex;align-items:center;gap:7px}
+  .legend-strip .lg .nm{font-size:12px;font-weight:700;color:var(--hud-ink)}
+  .legend-strip .lg .ct{font-family:var(--mono);font-size:10px;color:var(--hud-muted);
     font-variant-numeric:tabular-nums}
-  .stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line-soft);
-    border-radius:12px;overflow:hidden;border:1px solid var(--line)}
-  .stat{background:var(--panel);padding:12px 13px}
-  .stat .v{font-size:21px;font-weight:800;letter-spacing:-.01em;
-    font-variant-numeric:tabular-nums}
-  .stat .k{font-size:11px;color:var(--muted);margin-top:2px}
-  .status .row{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line-soft)}
-  .status .row:first-of-type{border-top:0;padding-top:2px}
-  .badge{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:3px 7px;
-    border-radius:6px;height:fit-content;white-space:nowrap;letter-spacing:.03em}
-  .badge.ok{color:var(--ok);background:var(--ok-bg)}
-  .badge.no{color:var(--no);background:var(--no-bg)}
-  .status .tx{font-size:12.8px;color:var(--ink)}
-  .status .tx small{color:var(--muted);display:block;font-size:11.5px;margin-top:1px}
-  .mapcard{position:relative;overflow:hidden;padding:0;height:clamp(440px,76vh,860px)}
-  canvas{position:absolute;inset:0;width:100%;height:100%}
-  .maphead{position:absolute;top:14px;left:16px;right:16px;display:flex;
-    justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
-  .maptag{font-family:var(--mono);font-size:11px;color:var(--muted);
-    background:color-mix(in srgb,var(--panel) 78%,transparent);
-    backdrop-filter:blur(4px);padding:5px 9px;border-radius:7px;border:1px solid var(--line-soft)}
-  .tip{position:absolute;z-index:3;pointer-events:none;opacity:0;transform:translateY(2px);
-    transition:opacity .12s;background:var(--ink);color:var(--bg);font-family:var(--sans);
-    font-size:12px;padding:8px 10px;border-radius:8px;white-space:normal;max-width:230px;
-    line-height:1.55;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .conf-badge{font-family:var(--mono);font-size:9px;font-weight:700;padding:1px 6px;
+    border-radius:5px;letter-spacing:.03em;white-space:nowrap}
+  .conf-badge.measured{color:#a6e8d4;background:rgba(130,217,197,.18)}
+  .conf-badge.hybrid{color:#ecc888;background:rgba(236,200,136,.16)}
+  .conf-badge.estimated{color:#f0a68a;background:rgba(240,166,138,.16)}
+
+  .scalebar{position:absolute;left:18px;bottom:16px;pointer-events:none;display:none}
+  .compass{position:absolute;right:18px;bottom:16px;pointer-events:none;opacity:.5}
+
+  .tip{position:absolute;z-index:4;pointer-events:none;opacity:0;transform:translateY(2px);
+    transition:opacity .12s;background:var(--basalt-2);color:var(--hud-ink);font-family:var(--sans);
+    font-size:12px;padding:9px 11px;border-radius:9px;white-space:normal;max-width:230px;
+    line-height:1.55;box-shadow:0 8px 24px rgba(0,0,0,.4);border:1px solid var(--hud-line)}
   .tip b{font-family:var(--mono);font-size:11px;letter-spacing:.02em}
   .tip .tip-conf{display:inline-block;margin-top:3px;font-family:var(--mono);font-size:9.5px;
     font-weight:700;padding:1px 5px;border-radius:4px;letter-spacing:.03em}
-  .tip .tip-conf.measured{background:rgba(79,202,143,.22)}
-  .tip .tip-conf.hybrid{background:rgba(224,172,79,.22)}
-  .tip .tip-conf.estimated{background:rgba(240,127,104,.22)}
-  .foot{margin-top:16px;color:var(--muted);font-size:12px;display:flex;
-    flex-wrap:wrap;gap:6px 14px;align-items:center}
-  .foot code{font-family:var(--mono);color:var(--ink);background:var(--panel-2);
-    padding:2px 6px;border-radius:5px;font-size:11.5px}
-  .toggle{position:absolute;top:14px;right:16px;z-index:4}
-  .tbtn{font-family:var(--mono);font-size:11px;color:var(--muted);cursor:pointer;
-    background:var(--panel);border:1px solid var(--line);padding:5px 9px;border-radius:7px}
-  .tbtn:hover{color:var(--ink);border-color:var(--accent)}
-  .modebar{display:flex;gap:6px;margin-bottom:10px}
-  .modebtn{flex:1;font-family:var(--mono);font-size:11px;padding:6px 4px;border-radius:8px;
-    border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer;
-    text-align:center;transition:background .15s,color .15s,border-color .15s}
-  .modebtn[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
-  .conf-badge{font-family:var(--mono);font-size:9.5px;font-weight:700;padding:2px 6px;
-    border-radius:5px;letter-spacing:.03em;white-space:nowrap}
-  .conf-badge.measured{color:var(--ok);background:var(--ok-bg)}
-  .conf-badge.hybrid{color:var(--warn);background:var(--warn-bg)}
-  .conf-badge.estimated{color:var(--no);background:var(--no-bg)}
-  #zoneLegend .lg{align-items:flex-start}
-  #zoneLegend .lg .meta{display:flex;flex-direction:column;gap:3px;flex:1}
-  #zoneLegend .lg .meta .row1{display:flex;align-items:center;gap:8px}
-  .savings .grp{margin-bottom:12px}
+  .tip .tip-conf.measured{background:rgba(130,217,197,.22)}
+  .tip .tip-conf.hybrid{background:rgba(236,200,136,.22)}
+  .tip .tip-conf.estimated{background:rgba(240,166,138,.22)}
+
+  /* ================= BELOW-MAP CONTENT ================= */
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 22px 44px}
+
+  .readout{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:12px;
+    overflow:hidden;background:var(--panel);box-shadow:var(--shadow);margin-bottom:22px}
+  .rd{flex:1 1 140px;padding:14px 16px;border-right:1px solid var(--line-soft-page)}
+  .rd:last-child{border-right:0}
+  .rd .v{font-family:var(--mono);font-size:19px;font-weight:800;letter-spacing:-.01em;
+    font-variant-numeric:tabular-nums;color:var(--ink)}
+  .rd .k{font-size:11px;color:var(--muted);margin-top:3px}
+
+  .filter-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+  .filter-row .fr-label{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--muted);margin-right:4px}
+  .legend{display:flex;gap:6px;flex-wrap:wrap}
+  .legend .lg{display:flex;align-items:center;gap:7px;padding:6px 11px;border-radius:8px;
+    cursor:pointer;border:1px solid var(--line);background:var(--panel);
+    transition:opacity .15s,border-color .15s}
+  .legend .lg:hover{border-color:var(--tide)}
+  .legend .lg[aria-pressed="false"]{opacity:.4}
+  .legend .lg .sw{width:9px;height:9px;border-radius:50%;flex:none}
+  .legend .lg .nm{font-size:12.5px;font-weight:600}
+  .legend .lg .ct{font-family:var(--mono);font-size:11px;color:var(--muted);
+    font-variant-numeric:tabular-nums}
+
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:820px){.panels{grid-template-columns:1fr}}
+  .panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);
+    box-shadow:var(--shadow);overflow:hidden}
+  .panel > summary{cursor:pointer;list-style:none;padding:13px 16px;font-size:11.5px;
+    font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+    border-bottom:1px solid var(--line-soft-page);display:flex;align-items:center;
+    justify-content:space-between;user-select:none}
+  .panel > summary::-webkit-details-marker{display:none}
+  .panel > summary::after{content:'\2212';font-family:var(--mono);color:var(--muted)}
+  .panel:not([open]) > summary::after{content:'+'}
+  .panel > summary:hover{color:var(--ink)}
+  .panel .inner{padding:6px 16px 14px}
+
+  .status .row{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line-soft-page)}
+  .status .row:first-of-type{border-top:0}
+  .badge{font-family:var(--mono);font-size:10px;font-weight:700;padding:2px 7px;
+    border-radius:6px;height:fit-content;white-space:nowrap;letter-spacing:.03em;margin-top:1px}
+  .badge.ok{color:var(--ok);background:var(--ok-bg)}
+  .badge.no{color:var(--rust);background:var(--rust-bg)}
+  .status .tx{font-size:12.5px;color:var(--ink);line-height:1.5}
+  .status .tx small{color:var(--muted);display:block;font-size:11px;margin-top:2px}
+
+  .savings .grp{margin-bottom:12px;padding-top:10px}
+  .savings .grp:first-child{padding-top:2px}
   .savings .grp:last-child{margin-bottom:0}
-  .savings h3{font-size:11px;font-weight:700;margin:0 0 6px;color:var(--muted);
+  .savings h3{font-size:10.5px;font-weight:700;margin:0 0 6px;color:var(--muted);
     text-transform:uppercase;letter-spacing:.08em}
   .savings .line{display:flex;justify-content:space-between;align-items:baseline;
-    padding:3px 0;font-size:12.5px;gap:10px}
+    padding:3px 0;font-size:12px;gap:10px}
   .savings .line .lbl{color:var(--ink)}
   .savings .line .val{font-family:var(--mono);font-variant-numeric:tabular-nums;
-    font-weight:700;white-space:nowrap}
-  .savings .note{font-size:11px;color:var(--muted);margin-top:6px;line-height:1.5}
-  .savings .warnband{font-size:11px;color:var(--no);background:var(--no-bg);
-    border-radius:8px;padding:6px 8px;margin-bottom:10px;line-height:1.5}
+    font-weight:700;white-space:nowrap;color:var(--tide-deep)}
+  .savings .note{font-size:10.8px;color:var(--muted);margin-top:6px;line-height:1.55}
+  .savings .warnband{font-size:11px;color:var(--rust);background:var(--rust-bg);
+    border-radius:8px;padding:7px 9px;margin-bottom:10px;line-height:1.55;border:1px solid rgba(163,82,44,.18)}
+
+  .foot{margin-top:22px;color:var(--muted);font-size:11.5px;display:flex;
+    flex-wrap:wrap;gap:6px 14px;align-items:center}
+  .foot code{font-family:var(--mono);color:var(--ink);background:var(--panel-2);
+    padding:2px 6px;border-radius:5px;font-size:11px}
+
+  @media (max-width:640px){
+    .hero-map{height:72vh}
+    .hud{left:12px;right:12px}
+    .hud-controls{align-items:flex-start}
+    .readout{flex-direction:column}
+    .rd{border-right:0;border-bottom:1px solid var(--line-soft-page)}
+    .rd:last-child{border-bottom:0}
+  }
 </style>
 
-<div class="wrap">
-  <header class="top">
-    <div>
-      <p class="eyebrow">제주 해안쓰레기 프로젝트 · GIS 프로토타입</p>
+<section class="hero-map" id="mapcard">
+  <canvas id="cv"></canvas>
+  <div class="hud hud-top">
+    <div class="hud-title">
+      <p class="eyebrow">제주 해안쓰레기 프로젝트 &middot; GIS 프로토타입</p>
       <h1>제주 해안선 세그먼트 격자</h1>
-      <p class="sub">해안선 세그먼트 격자에 zone별 위험도·추천 수거 스케줄·절감 시나리오를 얹은 프로토타입입니다. <b>차귀도(한경면) zone만 정보공개청구 실측 자료</b>이고 나머지 3개 zone은 추정치입니다 — 아래 "데이터 상태 점검"에서 무엇이 실측이고 무엇이 추정인지 확인하세요.</p>
+      <p><b>차귀도(한경면)</b>만 정보공개청구 실측 자료이고 나머지 3개 zone은 추정입니다 &mdash;
+        아래 "데이터 상태 점검"에서 자세히 확인하세요.</p>
     </div>
-    <div class="toggle"><button class="tbtn" id="themeBtn" type="button">◐ 테마</button></div>
-  </header>
-
-  <div class="layout">
-    <aside>
-      <div class="card pad">
-        <h2>시군구 분류 · 클릭해 필터</h2>
-        <div class="legend" id="legend">
-          <div class="lg" data-c="0" role="button" tabindex="0" aria-pressed="true">
-            <span class="sw" style="background:var(--c0)"></span>
-            <span class="nm">제주시</span><span class="ct" id="ct0">—</span>
-          </div>
-          <div class="lg" data-c="1" role="button" tabindex="0" aria-pressed="true">
-            <span class="sw" style="background:var(--c1)"></span>
-            <span class="nm">서귀포시</span><span class="ct" id="ct1">—</span>
-          </div>
-          <div class="lg" data-c="2" role="button" tabindex="0" aria-pressed="true">
-            <span class="sw" style="background:var(--c2)"></span>
-            <span class="nm">기타</span><span class="ct" id="ct2">—</span>
-          </div>
-        </div>
+    <div class="hud-controls">
+      <span class="maptag" id="mapTag">제주도 &middot; 1,304 세그먼트 &middot; 시군구 기준</span>
+      <div class="modebar" role="group" aria-label="세그먼트 색상 기준 전환">
+        <button class="modebtn" id="modeSgg" type="button" aria-pressed="true">시군구</button>
+        <button class="modebtn" id="modeRisk" type="button" aria-pressed="false">위험도(zone)</button>
       </div>
+      <button class="tbtn" id="themeBtn" type="button">&#9680; 테마</button>
+    </div>
+  </div>
+  <div class="hud hud-bottom">
+    <div class="legend-strip" id="zoneLegend"><!-- JS가 ZONE_ORDER/ZONE_INFO로 채움 --></div>
+  </div>
+  <div class="tip" id="tip"></div>
+</section>
 
-      <div class="card pad">
-        <h2>표시 기준 · zone 위험도</h2>
-        <div class="modebar" role="group" aria-label="세그먼트 색상 기준 전환">
-          <button class="modebtn" id="modeSgg" type="button" aria-pressed="true">시군구</button>
-          <button class="modebtn" id="modeRisk" type="button" aria-pressed="false">위험도(zone)</button>
-        </div>
-        <div class="legend" id="zoneLegend"><!-- JS가 ZONE_ORDER/ZONE_INFO로 채움 --></div>
-        <p class="sub" style="margin:8px 0 0;font-size:11.3px">실선=실측, 점선=추정치. 범례를 클릭하면 zone별로 필터링됩니다(위험도 모드에서만 적용).</p>
+<div class="wrap">
+  <div class="readout">
+    <div class="rd"><span class="v">1,304</span><span class="k">세그먼트</span></div>
+    <div class="rd"><span class="v" id="totlen">&mdash;</span><span class="k">총 연장</span></div>
+    <div class="rd"><span class="v">500m</span><span class="k">세분 단위</span></div>
+    <div class="rd"><span class="v">1/4</span><span class="k">실측 검증 zone</span></div>
+  </div>
+
+  <div class="filter-row">
+    <span class="fr-label">시군구 필터</span>
+    <div class="legend" id="legend">
+      <div class="lg" data-c="0" role="button" tabindex="0" aria-pressed="true">
+        <span class="sw" style="background:var(--c0)"></span>
+        <span class="nm">제주시</span><span class="ct" id="ct0">&mdash;</span>
       </div>
-
-      <div class="card pad">
-        <h2>격자 요약</h2>
-        <div class="stats">
-          <div class="stat"><div class="v">1,304</div><div class="k">세그먼트</div></div>
-          <div class="stat"><div class="v" id="totlen">—</div><div class="k">총 연장</div></div>
-          <div class="stat"><div class="v">500m</div><div class="k">세분 단위</div></div>
-          <div class="stat"><div class="v">1/4</div><div class="k">실측 검증 zone</div></div>
-        </div>
+      <div class="lg" data-c="1" role="button" tabindex="0" aria-pressed="true">
+        <span class="sw" style="background:var(--c1)"></span>
+        <span class="nm">서귀포시</span><span class="ct" id="ct1">&mdash;</span>
       </div>
-
-      <div class="card pad savings">
-        <h2>절감 시나리오</h2>
-        <div id="savingsBody">데이터 로딩 중…</div>
+      <div class="lg" data-c="2" role="button" tabindex="0" aria-pressed="true">
+        <span class="sw" style="background:var(--c2)"></span>
+        <span class="nm">기타</span><span class="ct" id="ct2">&mdash;</span>
       </div>
+    </div>
+  </div>
 
-      <div class="card pad status">
-        <h2>데이터 상태 점검</h2>
+  <div class="panels">
+    <details class="panel" open>
+      <summary>데이터 상태 점검</summary>
+      <div class="inner status">
         <div class="row"><span class="badge ok">가능</span>
-          <span class="tx">해안선 지형 격자 렌더 + zone별 위험도 색상<small>data/gis · segment_with_zone_risk.csv 반영</small></span></div>
+          <span class="tx">해안선 지형 격자 렌더 + zone별 위험도 색상<small>data/gis &middot; segment_with_zone_risk.csv 반영</small></span></div>
         <div class="row"><span class="badge no">주의</span>
-          <span class="tx">위험도는 zone(4개) 단위로만 산정됨<small>zone 내 세그먼트 간 표준편차 0.000000 — 세그먼트 단위 차별화는 통계적 근거 없음</small></span></div>
+          <span class="tx">위험도는 zone(4개) 단위로만 산정됨<small>zone 내 세그먼트 간 표준편차 0.000000 &mdash; 세그먼트 단위 차별화는 통계적 근거 없음</small></span></div>
         <div class="row"><span class="badge ok">반영</span>
-          <span class="tx">차귀도(한경면) zone: 정보공개청구 실측 자료 반영 완료<small>2025년 기준 · docs/recommendation_summary.md 참고</small></span></div>
+          <span class="tx">차귀도(한경면) zone: 정보공개청구 실측 자료 반영 완료<small>2025년 기준 &middot; docs/recommendation_summary.md 참고</small></span></div>
         <div class="row"><span class="badge no">주의</span>
-          <span class="tx">김녕리·사계리·위미 zone: 아직 실측 데이터 없음<small>정보목록 건수 기반 추정치 사용 중 — 제주시 회신 도착 시 갱신 예정</small></span></div>
+          <span class="tx">김녕리&middot;사계리&middot;위미 zone: 아직 실측 데이터 없음<small>정보목록 건수 기반 추정치 사용 중 &mdash; 제주시 회신 도착 시 갱신 예정</small></span></div>
       </div>
-    </aside>
+    </details>
 
-    <div class="card mapcard" id="mapcard">
-      <div class="maphead">
-        <span class="maptag" id="mapTag">제주도 · 1,304 세그먼트 · 시군구 기준</span>
-      </div>
-      <canvas id="cv"></canvas>
-      <div class="tip" id="tip"></div>
-    </div>
+    <details class="panel savings" open>
+      <summary>절감 시나리오</summary>
+      <div class="inner"><div id="savingsBody">데이터 로딩 중&hellip;</div></div>
+    </details>
   </div>
 
   <p class="foot">
     <span>렌더 소스</span><code>jeju_coastline_segments.geojson</code>
-    <span>·</span><span>좌표 간축 11만→1만점(형태 보존)</span>
-    <span>·</span><span>마우스를 올리면 세그먼트 하이라이트</span>
+    <span>&middot;</span><span>좌표 간축 11만&rarr;1만점(형태 보존)</span>
+    <span>&middot;</span><span>실선=실측 / 점선=추정 &middot; 마우스를 올리면 세그먼트 하이라이트</span>
   </p>
 </div>
 
