@@ -130,6 +130,7 @@
 
   .panels{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:820px){.panels{grid-template-columns:1fr}}
+  .panel.schedule{grid-column:1/-1}
   .panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);
     box-shadow:var(--shadow);overflow:hidden}
   .panel > summary{cursor:pointer;list-style:none;padding:13px 16px;font-size:11.5px;
@@ -164,6 +165,27 @@
   .savings .note{font-size:10.8px;color:var(--muted);margin-top:6px;line-height:1.55}
   .savings .warnband{font-size:11px;color:var(--rust);background:var(--rust-bg);
     border-radius:8px;padding:7px 9px;margin-bottom:10px;line-height:1.55;border:1px solid rgba(163,82,44,.18)}
+
+  .schedule .daygroup{margin-bottom:12px;padding-top:10px}
+  .schedule .daygroup:first-child{padding-top:2px}
+  .schedule .daygroup:last-child{margin-bottom:0}
+  .schedule .daygroup h3{font-size:10.5px;font-weight:700;margin:0 0 6px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.08em;font-family:var(--mono)}
+  .schedule .visit-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;
+    padding:5px 0;font-size:12px;border-top:1px solid var(--line-soft-page)}
+  .schedule .visit-row:first-of-type{border-top:none}
+  .schedule .visit-zone{color:var(--ink);font-weight:600;white-space:nowrap;
+    display:flex;align-items:center;gap:6px}
+  .schedule .visit-meta{color:var(--muted);font-size:10.8px;flex:1;min-width:160px}
+  .schedule .visit-cost{font-family:var(--mono);font-variant-numeric:tabular-nums;
+    font-weight:700;white-space:nowrap;color:var(--tide-deep)}
+  .schedule .sub-head{font-size:10.5px;font-weight:700;margin:14px 0 8px;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.06em;border-top:1px dashed var(--line);padding-top:12px}
+  .schedule .reduced-row{padding:7px 0;border-top:1px solid var(--line-soft-page)}
+  .schedule .reduced-row:first-of-type{border-top:none}
+  .schedule .reduced-row .rr-head{display:flex;align-items:center;gap:6px;margin-bottom:3px;
+    color:var(--ink);font-weight:600;font-size:12.5px}
+  .schedule .reduced-row .rr-desc{color:var(--muted);font-size:10.8px;line-height:1.6}
 
   .foot{margin-top:22px;color:var(--muted);font-size:11.5px;display:flex;
     flex-wrap:wrap;gap:6px 14px;align-items:center}
@@ -231,6 +253,11 @@
   </div>
 
   <div class="panels">
+    <details class="panel schedule" open>
+      <summary>추천 수거 스케줄</summary>
+      <div class="inner"><div id="scheduleBody">데이터 로딩 중&hellip;</div></div>
+    </details>
+
     <details class="panel" open>
       <summary>데이터 상태 점검</summary>
       <div class="inner status">
@@ -326,6 +353,53 @@ function renderSavings(){
     </div>`;
 }
 renderSavings();
+
+// 확정 방문 일정(visits) + 정기 점검 대상(reduced) 통합 스케줄 렌더
+function fmtDuration(min){
+  const m=Math.round(min), h=Math.floor(m/60), r=m%60;
+  return h>0?`${h}시간 ${r}분`:`${r}분`;
+}
+function confLabel(c){ return c==='measured'?'실측':c==='hybrid'?'하이브리드':'추정'; }
+function renderRecommendationTimeline(){
+  const body=document.getElementById('scheduleBody');
+
+  const byDate={};
+  ZONE_ORDER.forEach(zone=>{
+    const info=ZONE_INFO[zone];
+    (info.visits||[]).forEach(v=>{
+      (byDate[v.date]=byDate[v.date]||[]).push({zone,info,v});
+    });
+  });
+  const dates=Object.keys(byDate).sort();
+  const timelineHTML=dates.length?dates.map(date=>{
+    const entries=byDate[date].slice().sort((a,b)=>a.info.rank-b.info.rank);
+    const rows=entries.map(({zone,info,v})=>{
+      const short=zone.replace('제주 ','');
+      return `<div class="visit-row">
+        <div class="visit-zone"><span class="conf-badge ${info.confidence}">${confLabel(info.confidence)}</span>${short} · ${v.round}회차</div>
+        <div class="visit-meta">${v.workers}명 · ${fmtDuration(v.durationMin)} · ${v.segmentsVisited}개 세그먼트 방문</div>
+        <div class="visit-cost">${v.costWon.toLocaleString()}원</div>
+      </div>`;
+    }).join('');
+    return `<div class="daygroup"><h3>${date}</h3>${rows}</div>`;
+  }).join(''):'<div class="tx">확정된 방문 일정 데이터 없음</div>';
+
+  const reducedZones=ZONE_ORDER.filter(z=>ZONE_INFO[z].reduced);
+  const reducedHTML=reducedZones.length?`
+    <div class="sub-head">정기 점검 대상 &mdash; 날짜 미확정, 추정치</div>
+    ${reducedZones.map(zone=>{
+      const info=ZONE_INFO[zone], r=info.reduced, short=zone.replace('제주 ','');
+      const [num,denom]=r.coverage.split('/');
+      return `<div class="reduced-row">
+        <div class="rr-head"><span class="conf-badge ${info.confidence}">${confLabel(info.confidence)}</span>${short}</div>
+        <div class="rr-desc">연 ${r.visitsPerYear}회 방문 추정 · 회당 ${r.perVisitCostWon.toLocaleString()}원 · 연간 ${r.annualCostWon.toLocaleString()}원<br>
+          ${denom}개 세그먼트 중 ${num}개만 순환 커버 (전수 방문 아님, 추정치)</div>
+      </div>`;
+    }).join('')}`:'';
+
+  body.innerHTML=timelineHTML+reducedHTML;
+}
+renderRecommendationTimeline();
 
 // projection bounds
 let lonMin=1e9,lonMax=-1e9,latMin=1e9,latMax=-1e9;
