@@ -56,7 +56,8 @@
     letter-spacing:-.02em;color:var(--hud-ink);text-wrap:balance}
   .hud-title p{margin:8px 0 0;font-size:14px;line-height:1.6;color:var(--hud-muted);max-width:50ch}
   .hud-title p b{color:var(--hud-ink);font-weight:700}
-  .hud-controls{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .hud-controls{position:relative;pointer-events:auto;display:flex;flex-direction:column;
+    align-items:flex-end;gap:8px}
   .maptag{font-family:var(--mono);font-size:12px;color:var(--hud-muted);
     background:var(--hud-bg);backdrop-filter:blur(6px);padding:5px 9px;border-radius:7px;
     border:1px solid var(--hud-line);white-space:nowrap}
@@ -70,6 +71,21 @@
     background:var(--hud-bg);backdrop-filter:blur(6px);border:1px solid var(--hud-line);
     padding:6px 10px;border-radius:9px}
   .tbtn:hover{color:var(--hud-ink);border-color:var(--risk-3)}
+  .hud-btnrow{display:flex;gap:6px}
+  .wxbtn[aria-expanded="true"]{color:var(--hud-ink);border-color:var(--risk-3)}
+  .wxpop{position:absolute;z-index:5;top:100%;right:0;margin-top:8px;pointer-events:auto;
+    background:var(--hud-bg);backdrop-filter:blur(6px);border:1px solid var(--hud-line);
+    border-radius:10px;padding:10px 12px;width:270px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  .wxpop[hidden]{display:none}
+  .wxpop h4{margin:0 0 8px;font-family:var(--mono);font-size:10px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--hud-muted)}
+  .wxpop .wx-row{padding:7px 0;border-top:1px solid var(--hud-line)}
+  .wxpop .wx-row:first-of-type{border-top:none}
+  .wxpop .wx-zone{font-size:12.5px;font-weight:700;color:var(--hud-ink)}
+  .wxpop .wx-vals{font-family:var(--mono);font-size:12px;color:var(--hud-ink);
+    font-variant-numeric:tabular-nums;margin-top:2px}
+  .wxpop .wx-meta{font-size:10px;color:var(--hud-muted);margin-top:2px;display:block}
+  .wxpop .wx-meta.offline{color:#f0a68a}
 
   .hud-bottom{bottom:16px}
   .legend-strip{pointer-events:auto;display:flex;flex-wrap:wrap;gap:6px}
@@ -218,7 +234,11 @@
         <button class="modebtn" id="modeSgg" type="button" aria-pressed="true">시군구</button>
         <button class="modebtn" id="modeRisk" type="button" aria-pressed="false">위험도(zone)</button>
       </div>
-      <button class="tbtn" id="themeBtn" type="button">&#9680; 테마</button>
+      <div class="hud-btnrow">
+        <button class="tbtn" id="themeBtn" type="button">&#9680; 테마</button>
+        <button class="tbtn wxbtn" id="wxBtn" type="button" aria-haspopup="true" aria-expanded="false">&#127754; 실시간 기상</button>
+      </div>
+      <div class="wxpop" id="wxPop" hidden></div>
     </div>
   </div>
   <div class="hud hud-bottom">
@@ -608,6 +628,119 @@ document.getElementById('themeBtn').addEventListener('click',()=>{
 new ResizeObserver(()=>refresh()).observe(card);
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',refresh);
 layout(); animateIn();
+
+// ================= 실시간 기상(Open-Meteo) — 지도/DATA 로직과 완전히 독립 =================
+// 실패해도(네트워크 없음/타임아웃/CORS) 지도의 다른 기능에는 전혀 영향을 주지 않는다.
+const WX_CACHE_KEY='jmd_weather_cache_v1';
+function loadWeatherCache(){
+  try{ return JSON.parse(localStorage.getItem(WX_CACHE_KEY)||'{}'); }catch(e){ return {}; }
+}
+function saveWeatherCache(cache){
+  try{ localStorage.setItem(WX_CACHE_KEY, JSON.stringify(cache)); }catch(e){ /* localStorage 불가(프라이빗 모드 등) — 캐시 없이 동작 */ }
+}
+const WEATHER_CACHE=loadWeatherCache();
+
+const WX_COMPASS=['N','NE','E','SE','S','SW','W','NW'];
+function degToCompass(deg){
+  if(deg==null||isNaN(deg))return '?';
+  return WX_COMPASS[Math.round((((deg%360)+360)%360)/45)%8];
+}
+function fmtWxTime(ts){
+  const d=new Date(ts), p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// zone 대표 좌표: config/data에 별도 좌표가 없으므로, 이미 로드된 DATA.segs(세그먼트
+// 좌표)와 SEG_ZONE(세그먼트→zone 매핑)으로 각 zone의 좌표 중심을 근사해서 재사용한다.
+function computeZoneCentroids(){
+  const sums=ZONE_ORDER.map(()=>({lon:0,lat:0,n:0}));
+  DATA.segs.forEach((s,i)=>{
+    const zi=SEG_ZONE[i];
+    s.c.forEach(([x,y])=>{ sums[zi].lon+=x; sums[zi].lat+=y; sums[zi].n++; });
+  });
+  return sums.map(c=>({lon:c.lon/c.n, lat:c.lat/c.n}));
+}
+const ZONE_COORDS=computeZoneCentroids();
+
+async function fetchWeather(zoneIdx){
+  const {lon,lat}=ZONE_COORDS[zoneIdx];
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),3000);
+  try{
+    const [wRes,mRes]=await Promise.all([
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=wind_speed_10m,wind_direction_10m`,{signal:controller.signal}),
+      fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&current=wave_height`,{signal:controller.signal})
+    ]);
+    if(!wRes.ok||!mRes.ok)throw new Error('open-meteo http error');
+    const wJson=await wRes.json(), mJson=await mRes.json();
+    const result={
+      windSpeed:wJson.current.wind_speed_10m,
+      windDir:wJson.current.wind_direction_10m,
+      waveHeight:mJson.current.wave_height,
+      fetchedAt:Date.now()
+    };
+    WEATHER_CACHE[zoneIdx]=result;
+    saveWeatherCache(WEATHER_CACHE);
+    return {live:true,data:result};
+  }catch(err){
+    // 네트워크 없음/타임아웃/CORS 등 — 여기서 흡수하고 이 zone의 캐시값(있으면)으로 대체
+    return {live:false,data:WEATHER_CACHE[zoneIdx]||null};
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
+function weatherRowHTML(zoneIdx){
+  const short=ZONE_ORDER[zoneIdx].replace('제주 ','');
+  return `<div class="wx-row" id="wxRow${zoneIdx}">
+    <div class="wx-zone">${short}</div>
+    <div class="wx-vals">불러오는 중&hellip;</div>
+    <span class="wx-meta"></span>
+  </div>`;
+}
+function renderWeatherPopoverSkeleton(){
+  document.getElementById('wxPop').innerHTML=
+    '<h4>실시간 기상 · zone 대표좌표</h4>'+ZONE_ORDER.map((_,i)=>weatherRowHTML(i)).join('');
+}
+function updateWeatherRow(zoneIdx,result){
+  const row=document.getElementById('wxRow'+zoneIdx); if(!row)return;
+  const valsEl=row.querySelector('.wx-vals'), metaEl=row.querySelector('.wx-meta');
+  const d=result.data;
+  if(!d){
+    valsEl.textContent='—';
+    metaEl.textContent='기상 데이터 일시적으로 없음(오프라인, 캐시값 없음)';
+    metaEl.classList.add('offline');
+    return;
+  }
+  valsEl.textContent=`풍속 ${d.windSpeed.toFixed(1)}m/s ${degToCompass(d.windDir)} · 파고 ${d.waveHeight.toFixed(1)}m`;
+  if(result.live){
+    metaEl.textContent=`실시간 · ${fmtWxTime(d.fetchedAt)} 갱신`;
+    metaEl.classList.remove('offline');
+  }else{
+    metaEl.textContent=`오프라인 · 최근 캐시값(${fmtWxTime(d.fetchedAt)} 기준)`;
+    metaEl.classList.add('offline');
+  }
+}
+async function initWeather(){
+  renderWeatherPopoverSkeleton();
+  await Promise.all(ZONE_ORDER.map(async(_,i)=>{
+    const result=await fetchWeather(i);
+    updateWeatherRow(i,result);
+  }));
+}
+
+const wxBtn=document.getElementById('wxBtn'), wxPop=document.getElementById('wxPop');
+wxBtn.addEventListener('click',()=>{
+  const willOpen=wxPop.hasAttribute('hidden');
+  if(willOpen){ wxPop.removeAttribute('hidden'); wxBtn.setAttribute('aria-expanded','true'); }
+  else{ wxPop.setAttribute('hidden',''); wxBtn.setAttribute('aria-expanded','false'); }
+});
+document.addEventListener('click',e=>{
+  if(!wxPop.hasAttribute('hidden')&&!wxPop.contains(e.target)&&e.target!==wxBtn){
+    wxPop.setAttribute('hidden',''); wxBtn.setAttribute('aria-expanded','false');
+  }
+});
+initWeather().catch(err=>console.error('실시간 기상 위젯 초기화 실패(무시하고 계속 진행):',err));
 </script>
 </body>
 </html>
