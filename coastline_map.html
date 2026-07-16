@@ -20,7 +20,7 @@
     /* ---- hero map: always dark basalt, independent of page theme ---- */
     --basalt:#161c19; --basalt-2:#1e2622;
     --c0:#4fb3a6; --c1:#e08a5b; --c2:#8f9bd1;
-    --risk-0:#264c46; --risk-1:#3d746b; --risk-2:#59a293; --risk-3:#82d9c5;
+    --risk-0:#4fb3a6; --risk-1:#ddc36a; --risk-2:#e08a5b; --risk-3:#e2543f;
     --line-soft:rgba(238,231,214,.13);
     --hud-bg:rgba(20,26,23,.66); --hud-line:rgba(238,231,214,.16);
     --hud-ink:#efe8d7; --hud-muted:rgba(238,231,214,.6);
@@ -52,17 +52,17 @@
   .hud{position:absolute;left:18px;right:18px;z-index:3;pointer-events:none}
   .hud-top{top:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
   .hud-title{pointer-events:auto;max-width:56ch}
-  .hud-title h1{margin:0;font-size:clamp(22px,3.1vw,34px);line-height:1.08;font-weight:800;
+  .hud-title h1{margin:0;font-size:clamp(26px,3.6vw,40px);line-height:1.08;font-weight:800;
     letter-spacing:-.02em;color:var(--hud-ink);text-wrap:balance}
-  .hud-title p{margin:8px 0 0;font-size:12.5px;line-height:1.6;color:var(--hud-muted);max-width:50ch}
+  .hud-title p{margin:8px 0 0;font-size:14px;line-height:1.6;color:var(--hud-muted);max-width:50ch}
   .hud-title p b{color:var(--hud-ink);font-weight:700}
   .hud-controls{pointer-events:auto;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-  .maptag{font-family:var(--mono);font-size:10.5px;color:var(--hud-muted);
+  .maptag{font-family:var(--mono);font-size:12px;color:var(--hud-muted);
     background:var(--hud-bg);backdrop-filter:blur(6px);padding:5px 9px;border-radius:7px;
     border:1px solid var(--hud-line);white-space:nowrap}
   .modebar{display:flex;gap:5px;background:var(--hud-bg);backdrop-filter:blur(6px);
     border:1px solid var(--hud-line);border-radius:9px;padding:3px}
-  .modebtn{font-family:var(--mono);font-size:10.5px;padding:6px 10px;border-radius:7px;
+  .modebtn{font-family:var(--mono);font-size:12px;padding:6px 10px;border-radius:7px;
     border:0;background:transparent;color:var(--hud-muted);cursor:pointer;
     transition:background .15s,color .15s}
   .modebtn[aria-pressed="true"]{background:var(--risk-3);color:#0e1512;font-weight:700}
@@ -80,10 +80,10 @@
   .legend-strip .lg .sw{width:10px;height:10px;border-radius:3px;flex:none}
   .legend-strip .lg .meta{display:flex;flex-direction:column;gap:1px}
   .legend-strip .lg .row1{display:flex;align-items:center;gap:7px}
-  .legend-strip .lg .nm{font-size:12px;font-weight:700;color:var(--hud-ink)}
-  .legend-strip .lg .ct{font-family:var(--mono);font-size:10px;color:var(--hud-muted);
+  .legend-strip .lg .nm{font-size:13.5px;font-weight:700;color:var(--hud-ink)}
+  .legend-strip .lg .ct{font-family:var(--mono);font-size:11.5px;color:var(--hud-muted);
     font-variant-numeric:tabular-nums}
-  .conf-badge{font-family:var(--mono);font-size:9px;font-weight:700;padding:1px 6px;
+  .conf-badge{font-family:var(--mono);font-size:10px;font-weight:700;padding:1px 6px;
     border-radius:5px;letter-spacing:.03em;white-space:nowrap}
   .conf-badge.measured{color:#a6e8d4;background:rgba(130,217,197,.18)}
   .conf-badge.hybrid{color:#ecc888;background:rgba(236,200,136,.16)}
@@ -94,9 +94,9 @@
 
   .tip{position:absolute;z-index:4;pointer-events:none;opacity:0;transform:translateY(2px);
     transition:opacity .12s;background:var(--basalt-2);color:var(--hud-ink);font-family:var(--sans);
-    font-size:12px;padding:9px 11px;border-radius:9px;white-space:normal;max-width:230px;
+    font-size:13px;padding:9px 11px;border-radius:9px;white-space:normal;max-width:230px;
     line-height:1.55;box-shadow:0 8px 24px rgba(0,0,0,.4);border:1px solid var(--hud-line)}
-  .tip b{font-family:var(--mono);font-size:11px;letter-spacing:.02em}
+  .tip b{font-family:var(--mono);font-size:12px;letter-spacing:.02em}
   .tip .tip-conf{display:inline-block;margin-top:3px;font-family:var(--mono);font-size:9.5px;
     font-weight:700;padding:1px 5px;border-radius:4px;letter-spacing:.03em}
   .tip .tip-conf.measured{background:rgba(130,217,197,.22)}
@@ -131,6 +131,7 @@
   .panels{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:820px){.panels{grid-template-columns:1fr}}
   .panel.schedule{grid-column:1/-1}
+  .sched-filtertag{font-weight:600;color:var(--tide);margin-left:6px}
   .panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);
     box-shadow:var(--shadow);overflow:hidden}
   .panel > summary{cursor:pointer;list-style:none;padding:13px 16px;font-size:11.5px;
@@ -254,7 +255,7 @@
 
   <div class="panels">
     <details class="panel schedule" open>
-      <summary>추천 수거 스케줄</summary>
+      <summary><span>추천 수거 스케줄<span class="sched-filtertag" id="scheduleFilterTag"></span></span></summary>
       <div class="inner"><div id="scheduleBody">데이터 로딩 중&hellip;</div></div>
     </details>
 
@@ -362,9 +363,20 @@ function fmtDuration(min){
 function confLabel(c){ return c==='measured'?'실측':c==='hybrid'?'하이브리드':'추정'; }
 function renderRecommendationTimeline(){
   const body=document.getElementById('scheduleBody');
+  const tagEl=document.getElementById('scheduleFilterTag');
+
+  // zone 범례 필터(zoneActive)는 위험도 모드에서만 스케줄에 반영 — 시군구 모드는 항상 전체 4개 zone
+  const zonesToShow=ZONE_ORDER.filter((zone,i)=>colorMode!=='risk'||zoneActive[i]);
+  tagEl.textContent=(colorMode==='risk'&&zonesToShow.length<ZONE_ORDER.length)
+    ?` · ${zonesToShow.length}/${ZONE_ORDER.length} zone 표시 중`:'';
+
+  if(!zonesToShow.length){
+    body.innerHTML='<div class="tx">선택된 zone 없음 &mdash; 범례에서 zone을 선택하세요</div>';
+    return;
+  }
 
   const byDate={};
-  ZONE_ORDER.forEach(zone=>{
+  zonesToShow.forEach(zone=>{
     const info=ZONE_INFO[zone];
     (info.visits||[]).forEach(v=>{
       (byDate[v.date]=byDate[v.date]||[]).push({zone,info,v});
@@ -384,7 +396,7 @@ function renderRecommendationTimeline(){
     return `<div class="daygroup"><h3>${date}</h3>${rows}</div>`;
   }).join(''):'<div class="tx">확정된 방문 일정 데이터 없음</div>';
 
-  const reducedZones=ZONE_ORDER.filter(z=>ZONE_INFO[z].reduced);
+  const reducedZones=zonesToShow.filter(z=>ZONE_INFO[z].reduced);
   const reducedHTML=reducedZones.length?`
     <div class="sub-head">정기 점검 대상 &mdash; 날짜 미확정, 추정치</div>
     ${reducedZones.map(zone=>{
@@ -399,7 +411,6 @@ function renderRecommendationTimeline(){
 
   body.innerHTML=timelineHTML+reducedHTML;
 }
-renderRecommendationTimeline();
 
 // projection bounds
 let lonMin=1e9,lonMax=-1e9,latMin=1e9,latMax=-1e9;
@@ -416,6 +427,7 @@ let W=0,H=0,dpr=1,pad=34,sx=1,sy=1,ox=0,oy=0;
 const active=[true,true,true];
 const zoneActive=ZONE_ORDER.map(()=>true);
 let colorMode='sgg'; // 'sgg' | 'risk' — 표시 기준 전환(시군구/위험도), 기존 sgg 로직은 그대로 유지
+renderRecommendationTimeline();
 let hoverSeg=-1, drawT=1; // 0..1 for intro animation
 
 function project(x,y){
@@ -557,6 +569,7 @@ document.getElementById('zoneLegend').addEventListener('click',e=>{
   const zi=+el.dataset.zoneIdx; zoneActive[zi]=!zoneActive[zi];
   el.setAttribute('aria-pressed',zoneActive[zi]);
   draw();
+  renderRecommendationTimeline();
 });
 document.getElementById('zoneLegend').addEventListener('keydown',e=>{
   if(e.key!=='Enter'&&e.key!==' ')return;
@@ -565,6 +578,7 @@ document.getElementById('zoneLegend').addEventListener('keydown',e=>{
   const zi=+el.dataset.zoneIdx; zoneActive[zi]=!zoneActive[zi];
   el.setAttribute('aria-pressed',zoneActive[zi]);
   draw();
+  renderRecommendationTimeline();
 });
 
 // 표시 기준 전환 (시군구 / 위험도)
@@ -578,6 +592,7 @@ function setColorMode(mode){
     : '제주도 · 1,304 세그먼트 · 위험도(zone) 기준 · 점선=추정치';
   hoverSeg=-1; tip.style.opacity=0;
   draw();
+  renderRecommendationTimeline();
 }
 modeSggBtn.addEventListener('click',()=>setColorMode('sgg'));
 modeRiskBtn.addEventListener('click',()=>setColorMode('risk'));
