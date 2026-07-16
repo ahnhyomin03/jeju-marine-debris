@@ -463,10 +463,16 @@ def split_reallocation_savings_by_confidence(reallocation_result: dict) -> dict:
             "savings_pct": round(pct, 1),
         }
 
+    estimated_bucket = _bucket(estimated_zones)
+    estimated_bucket["note"] = (
+        "⚠️ 위미 proxy 인력이 김녕리 실측과 유사하나 실측 톤수는 24%에 불과 — "
+        "99.3%/₩459.6M은 비검증, 벤치마크 민감도상 90%+ 범위만 신뢰 가능"
+    )
+
     return {
         "measured": _bucket(measured_zones),
         "hybrid": _bucket(hybrid_zones),
-        "estimated": _bucket(estimated_zones),
+        "estimated": estimated_bucket,
         "combined": {
             "zones": measured_zones + hybrid_zones + estimated_zones,
             "scenario_a_won": reallocation_result["scenario_a_total_won"],
