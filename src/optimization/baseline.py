@@ -37,6 +37,9 @@ from src.optimization.config import (  # noqa: E402
     GIMNYEONG_PERSON_DAYS_2025,
     ZONE_PERSONNEL_ESTIMATE,
     ZONE_DATA_CONFIDENCE,
+    ZONE_LABOR_COST_TIER,
+    SAGYE_ACTUAL_TONNAGE,
+    WIMI_ACTUAL_TONNAGE,
 )
 from src.optimization.route_optimizer import build_distance_matrix_km  # noqa: E402
 
@@ -433,20 +436,19 @@ def split_reallocation_savings_by_confidence(reallocation_result: dict) -> dict:
     나온다 - 이는 계산 오류가 아니라, 이번 시나리오에서 모델링된 절감이 전부
     추정/하이브리드 zone에서만 발생하고 완전 실측 zone에는 변화가 없다는 사실을
     그대로 보여주는 것이다. 이 사실 자체가 중요한 정보이므로 리포트에서 숨기지 말 것.
+
+    ⚠️ tier 분류는 ZONE_DATA_CONFIDENCE 문자열을 파싱하지 않고 config.ZONE_LABOR_COST_TIER를
+    그대로 쓴다. 사계리·위미도 이제 라벨 문자열에 "실측"과 "추정"이 둘 다 들어있지만
+    ("톤수만" 실측) - 인력운영 비용 계산과 무관한 톤수 얘기라, 여기서는 여전히 "estimated"로
+    남아야 한다(config.py의 ZONE_LABOR_COST_TIER 주석 참고). 문자열 파싱에 의존하면 이
+    구분이 깨진다.
     """
     a_by_zone = {r["zone"]: r["total_won"] for r in reallocation_result["scenario_a_per_zone"]}
     b_by_zone = {r["zone"]: r["total_won"] for r in reallocation_result["scenario_b_per_zone"]}
 
-    def _tier(confidence: str) -> str:
-        if "실측" in confidence and "추정" in confidence:
-            return "hybrid"
-        if confidence.startswith("실측"):
-            return "measured"
-        return "estimated"
-
-    measured_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if _tier(c) == "measured"]
-    hybrid_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if _tier(c) == "hybrid"]
-    estimated_zones = [z for z, c in ZONE_DATA_CONFIDENCE.items() if _tier(c) == "estimated"]
+    measured_zones = [z for z, t in ZONE_LABOR_COST_TIER.items() if t == "measured"]
+    hybrid_zones = [z for z, t in ZONE_LABOR_COST_TIER.items() if t == "hybrid"]
+    estimated_zones = [z for z, t in ZONE_LABOR_COST_TIER.items() if t == "estimated"]
 
     def _bucket(zones: list) -> dict:
         a_total = sum(a_by_zone[z] for z in zones)
@@ -473,3 +475,121 @@ def split_reallocation_savings_by_confidence(reallocation_result: dict) -> dict:
             "savings_pct": reallocation_result["savings_pct"],
         },
     }
+
+
+# ============================================================
+# 인력 proxy 추정치 vs 실측 톤수 교차검증 (신규, 2026-07-16)
+# ============================================================
+# ⚠️ ZONE_PERSONNEL_ESTIMATE의 proxy 부분(사계리·위미, "정보목록 건수" 비율)은
+# 애초부터 "검증되지 않은 가정"으로 명시돼 있었다(config.py 0-3절, docs/decisions.md
+# 참고) - "정보목록 건수가 많을수록 인력 투입도 비례할 것"이라는 가정에 의존하는데,
+# 이 가정 자체를 검증할 실측 톤수가 그동안 없었다. 이번에 사계리·위미의 실측 톤수
+# (config.SAGYE_ACTUAL_TONNAGE/WIMI_ACTUAL_TONNAGE)가 처음 확보되면서, 인력이 이미
+# 실측된 두 zone(한경면·김녕리)의 "톤/인" 생산성과 비교해 이 proxy가 그럴듯한 값을
+# 내는지 처음으로 교차검증할 수 있게 됐다. 인력운영 절감 시나리오(compare_priority_
+# reallocation)의 Scenario A는 ZONE_PERSONNEL_ESTIMATE에 정비례하므로, 이 proxy가
+# 과대추정이면 그만큼 Scenario A도 과대추정되고, 결과적으로 재배치 절감률도 부풀려진다.
+
+
+def compute_personnel_tonnage_sanity_check(years: tuple = (2024, 2025)) -> dict:
+    """zone별 (인력 규모, 같은 연도 구간 평균 실측 톤수, 톤/인)을 나란히 계산.
+
+    한경면·김녕리는 인력이 실측이라 "톤/인"이 그 zone의 실제 생산성 그대로다.
+    사계리·위미는 인력이 proxy 추정치라 "톤/인"은 검증 대상이다 - 실측 두 zone의
+    생산성 범위(한경면 vs 김녕리, 서로 3배 이상 차이) 안에 들어오는지, 아니면
+    크게 벗어나는지가 proxy 신뢰도의 1차 신호다.
+
+    ⚠️ 김녕리·한경면 톤수 원본(jejusi_trend 모듈, data/raw/jejusi/)이 없는 환경에서는
+    해당 zone의 avg_tonnage/tons_per_person을 None으로 둔다 - 값을 지어내지 않는다."""
+    try:
+        from src.optimization.jejusi_trend import load_myeon_monthly, MONTH_COLS
+
+        jejusi_df = load_myeon_monthly()
+    except FileNotFoundError:
+        jejusi_df = None
+
+    def _avg_jejusi_tonnage(myeon: str):
+        if jejusi_df is None:
+            return None
+        rows = jejusi_df[(jejusi_df["읍면동"] == myeon) & (jejusi_df["연도"].isin(years))]
+        yearly = rows.set_index("연도")[MONTH_COLS].sum(axis=1, skipna=True)
+        return float(yearly.mean()) if len(yearly) else None
+
+    def _avg_seogwipo_tonnage(monthly_tonnage: dict):
+        totals = [
+            sum(v for v in monthly_tonnage.get(y, {}).values() if v is not None)
+            for y in years
+            if monthly_tonnage.get(y)
+        ]
+        return sum(totals) / len(totals) if totals else None
+
+    tonnage_by_zone = {
+        "제주 차귀도": _avg_jejusi_tonnage("한경"),
+        "제주 김녕리": _avg_jejusi_tonnage("구좌"),
+        "제주 사계리": _avg_seogwipo_tonnage(SAGYE_ACTUAL_TONNAGE),
+        "제주 위미": _avg_seogwipo_tonnage(WIMI_ACTUAL_TONNAGE),
+    }
+
+    rows = {}
+    for zone, personnel in ZONE_PERSONNEL_ESTIMATE.items():
+        tonnage = tonnage_by_zone[zone]
+        rows[zone] = {
+            "personnel": personnel,
+            "personnel_measured": ZONE_LABOR_COST_TIER[zone] in ("measured", "hybrid"),
+            "avg_tonnage": round(tonnage, 1) if tonnage is not None else None,
+            "tons_per_person": round(tonnage / personnel, 2) if tonnage is not None else None,
+            "years_used": list(years),
+        }
+    return rows
+
+
+def estimate_alternative_personnel_scenarios(sanity_check: dict = None, config: dict = None) -> dict:
+    """proxy 추정 zone(사계리·위미)의 인력 규모를, 실측 인력이 있는 두 zone(한경면·김녕리)
+    각각의 "톤/인" 생산성을 그대로 적용했다면 얼마가 나왔을지 역산 - 현재 proxy가
+    두 실측 zone의 생산성 범위 안에서 어느 쯤에 있는지, 벗어난다면 얼마나 벗어나는지
+    보여주는 민감도 체크.
+
+    ⚠️ 이 대안 추정치가 "정답"이라는 뜻이 아니다 - 사계리·위미가 한경면·김녕리 둘 중
+    어느 쪽과 더 비슷한 생산성을 가질지 알 방법이 없다(지형·접근성·운영 방식이 다
+    다르다). 다만 실측 두 zone의 생산성이 이미 3배 이상 차이 나는데(한경면 10.1톤/인
+    vs 김녕리 33.4톤/인), 현재 proxy 인력 추정치가 그 범위를 얼마나 벗어나는지는
+    "이 정도로 벗어나면 의심해볼 만하다"는 신호로 쓸 수 있다.
+
+    비용은 인력 규모에 정비례하므로(compute_zone_annual_labor_cost/
+    compute_zone_annual_equipment_disposal_cost 둘 다 ZONE_PERSONNEL_ESTIMATE 비율에
+    선형), Scenario A 비용도 인력 비율만큼 그대로 스케일링해서 재계산한다."""
+    if config is None:
+        config = CONFIG
+    if sanity_check is None:
+        sanity_check = compute_personnel_tonnage_sanity_check()
+
+    benchmarks = {
+        zone: row["tons_per_person"]
+        for zone, row in sanity_check.items()
+        if row["personnel_measured"] and row["tons_per_person"] is not None
+    }
+
+    result = {}
+    for zone, row in sanity_check.items():
+        if row["personnel_measured"] or row["avg_tonnage"] is None:
+            continue  # 실측 zone은 대안 추정 대상이 아님
+        current_personnel = row["personnel"]
+        current_total = compute_zone_annual_total_cost(zone, config)["total_won"]
+        alt = {}
+        for bench_zone, tons_per_person in benchmarks.items():
+            alt_personnel = row["avg_tonnage"] / tons_per_person
+            scale = alt_personnel / current_personnel
+            alt_total = current_total * scale
+            alt["vs_" + bench_zone] = {
+                "benchmark_tons_per_person": tons_per_person,
+                "alt_personnel": round(alt_personnel, 1),
+                "alt_scenario_a_won": round(alt_total),
+                "ratio_current_to_alt": round(current_personnel / alt_personnel, 2),
+            }
+        result[zone] = {
+            "current_personnel": current_personnel,
+            "current_scenario_a_won": current_total,
+            "avg_tonnage": row["avg_tonnage"],
+            "alternatives": alt,
+        }
+    return result

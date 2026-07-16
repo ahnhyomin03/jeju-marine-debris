@@ -1,16 +1,22 @@
 """
 경로 최적화(VRP) 운영 파라미터.
 
-⚠️ **4개 zone(김녕리·사계리·차귀도·위미) 중 실측 반영된 곳은 차귀도(한경면)와
-김녕리(구좌읍) 2곳이다.** 한경면은 2025년 정보공개청구 회신(청구5 인력/인건비,
-청구6 예산집행)이 도착해 인건비 단가·연간 예산을 실측치로 반영했다
-(`HANGYEONG_ACTUAL_2025` 참고). 김녕리(구좌읍)는 정보공개청구가 아니라 제주시가
-직접 제공한 CSV(`data/raw/jejusi/`)로 인력 규모(인원수)·톤수만 실측 반영됐고,
-1인 1일 인건비 단가는 여전히 한경면 실측 단가를 공유하는 가정이다 - **완전한
-실측이 아니라 하이브리드 상태**임을 숨기지 말 것(`GIMNYEONG_ACTUAL_2025`,
-`ZONE_DATA_CONFIDENCE` 참고). 나머지 2개 zone(사계리·위미)은 아직 상세 자료가
-없어 "정보목록 건수" proxy로 인력 규모를 추정한 값이며, 이 사실은 모든
-출력물(리포트/CSV/지도)에 명시해야 한다(`ZONE_DATA_CONFIDENCE` 참고).
+⚠️ **4개 zone(김녕리·사계리·차귀도·위미) 중 완전 실측은 차귀도(한경면) 1곳뿐이고,
+나머지 3곳은 서로 다른 범위의 하이브리드 상태다.** 한경면은 2025년 정보공개청구
+회신(청구5 인력/인건비, 청구6 예산집행)이 도착해 인건비 단가·연간 예산을
+실측치로 반영했다(`HANGYEONG_ACTUAL_2025` 참고). 김녕리(구좌읍)는 정보공개청구가
+아니라 제주시가 직접 제공한 CSV(`data/raw/jejusi/`)로 인력 규모(인원수)·톤수까지
+실측 반영됐고, 1인 1일 인건비 단가만 한경면 실측 단가를 공유하는 가정이다
+(`GIMNYEONG_ACTUAL_2025` 참고). 사계리(안덕면)·위미(남원읍)는 서귀포시가 직접
+제공한 CSV(`data/raw/seogwipo/`, 2026-07-16 수령)로 **톤수만** 실측 반영됐다 -
+인력·인건비 단가·차량·예산 자료는 전혀 없어, 인력 규모는 여전히 "정보목록 건수"
+proxy 추정이고 비용단가도 여전히 한경면 실측 단가를 공유하는 가정이다
+(`SAGYE_ACTUAL_TONNAGE`/`WIMI_ACTUAL_TONNAGE` 참고). 즉 김녕리와 사계리·위미는
+둘 다 "실측+추정" 문자열을 포함하는 하이브리드 라벨이지만 **실측 범위가 다르다**
+(김녕리 = 인력+톤수 실측, 사계리·위미 = 톤수만 실측) - 이 차이를
+`ZONE_DATA_CONFIDENCE`의 라벨 문구로 구분하고, `ZONE_LABOR_COST_TIER`로 인력운영
+비용 계산 관점에서는 사계리·위미를 여전히 "estimated"로 분리해서 절대 혼동하지
+않는다(아래 0-3절 참고). 이 사실은 모든 출력물(리포트/CSV/지도)에 명시해야 한다.
 
 이 파일의 나머지 값들(차량 대수·적재용량·집하장 좌표 등)은 여전히 "잠정
 추정치(provisional)"이다. 회신이 오면 **이 파일의 해당 필드만 실측치로 교체**하면
@@ -168,11 +174,66 @@ def compute_gimnyeong_person_days(year: int = 2025) -> dict:
 GIMNYEONG_PERSON_DAYS_2025 = compute_gimnyeong_person_days(2025)  # {'total_person_days': 7830, ...} (30명 x 261일)
 
 # ============================================================
-# 0-2. zone <-> 읍면동 매핑, zone별 인력규모 추정 (실측 2개 zone + proxy 추정 2개 zone)
+# 0-2. 실측 데이터 — 사계리(안덕면)·위미(남원읍), 서귀포시 제공 CSV (2026-07-16 수령)
 # ============================================================
-# ⚠️ 한경면(=제주 차귀도)과 구좌읍(=제주 김녕리) 2곳만 실측(김녕리는 인력만 실측인
-# 하이브리드 - 위 0-1절 참고). 나머지 2개 zone(사계리·위미)은 상세 정보공개청구
-# 회신이 아직 없어 "정보목록 건수"(jeju_haeyang_ssuregi_infolist_raw.csv)를 활동량 proxy로
+# ⚠️ 한경면·구좌읍과 출처/범위가 다르다. 서귀포시가 이번에 제공한 CSV 2종
+# (data/raw/seogwipo/)에는 **톤수만** 있다 - 인력·인건비 단가·차량·예산 자료는
+# 전혀 없다. 그래서 사계리·위미는 김녕리보다 실측 범위가 더 좁은 별도의 하이브리드
+# 하위 상태다("실측(톤수만) + 추정(인력·비용)" - ZONE_DATA_CONFIDENCE 참고,
+# 김녕리의 "실측(인력·톤수) + 부분추정(비용단가)"와 혼동 금지):
+#   - 톤수(SAGYE_ACTUAL_TONNAGE/WIMI_ACTUAL_TONNAGE): 실측, 2024~2026년 월별
+#   - 인력 규모: 이 CSV로 바뀌지 않음 - 계속 기존 방식("정보목록 건수" proxy,
+#     ZONE_INFO_LIST_COUNT/estimate_zone_personnel) 그대로 추정
+#   - 1인 1일 인건비 단가: 이 CSV로 바뀌지 않음 - 계속 한경면 실측 단가
+#     (HANGYEONG_DAILY_WAGE_WON) 공유 가정
+#
+# 두 번째 CSV(서귀포시_연도별_해양쓰레기_수거현황_2019-2023_.csv)는 읍면동 구분이
+# 없는 서귀포시 전체 통합 연간 총톤수라 zone별 계산에는 쓸 수 없다 - 참고용 문맥
+# (연도별 총량 추세)으로만 리포트에 인용한다(seogwipo_trend.load_citywide_annual 참고).
+SEOGWIPO_MONTHLY_CSV = "data/raw/seogwipo/서귀포시_읍면동별_월별_해양쓰레기_수거량_2024-2026_.csv"
+
+
+def _load_seogwipo_myeon_monthly_tonnage(myeon: str, csv_path: str = SEOGWIPO_MONTHLY_CSV) -> dict:
+    """서귀포시_읍면동별_월별_해양쓰레기_수거량_2024-2026_.csv에서 특정 읍면동의 연도별
+    월별 톤수를 {연도: {월(1~12): 톤수 또는 None}} 형태로 읽어온다. "-"나 빈 칸은
+    결측(그 달 데이터 없음)으로 보고 None 처리한다 - 0톤으로 간주하지 않는다.
+
+    파일이 없으면(예: gitignore 대상인 data/raw가 없는 새 clone 환경) 빈 dict를
+    반환한다 - 톤수를 지어내지 않는다."""
+    result: dict = {}
+    try:
+        with open(csv_path, encoding="utf-8-sig", newline="") as f:
+            for row in csv.DictReader(f):
+                if row["읍면동"] != myeon:
+                    continue
+                year = int(row["연도"])
+                months = {}
+                for m in range(1, 13):
+                    raw = row.get(f"{m}월", "").strip()
+                    months[m] = None if raw in ("", "-") else float(raw.replace(",", ""))
+                result[year] = months
+    except FileNotFoundError:
+        pass
+    return result
+
+
+SAGYE_ACTUAL_TONNAGE = _load_seogwipo_myeon_monthly_tonnage("안덕면")  # 제주 사계리 zone
+WIMI_ACTUAL_TONNAGE = _load_seogwipo_myeon_monthly_tonnage("남원읍")   # 제주 위미 zone
+
+
+def sum_seogwipo_tonnage_year(monthly_tonnage: dict, year: int) -> float:
+    """특정 연도의 월별 톤수 합계(None은 제외하고 합산) - 리포트용 헬퍼."""
+    months = monthly_tonnage.get(year, {})
+    return sum(v for v in months.values() if v is not None)
+
+
+# ============================================================
+# 0-3. zone <-> 읍면동 매핑, zone별 인력규모 추정 (실측/하이브리드 2개 zone + proxy 추정 2개 zone)
+# ============================================================
+# ⚠️ 한경면(=제주 차귀도)만 완전 실측, 구좌읍(=제주 김녕리)은 인력+톤수 실측 하이브리드,
+# 안덕면(=제주 사계리)·남원읍(=제주 위미)은 톤수만 실측인 별도의(더 낮은) 하이브리드
+# 상태다(위 0-2절 참고). 인력 규모 자체는 사계리·위미 둘 다 아직 상세 정보공개청구
+# 회신이 없어 "정보목록 건수"(jeju_haeyang_ssuregi_infolist_raw.csv)를 활동량 proxy로
 # 삼아 한경면 인력규모(38명) 대비 비율로 근사한 추정치다 - 실측이 아니며, 검증되지 않은 가정
 # ("정보목록 건수가 많을수록 실제 수거 활동/인력 투입도 비례할 것")에 의존한다.
 ZONE_TO_MYEON = {
@@ -193,9 +254,26 @@ ZONE_INFO_LIST_COUNT = {
 
 ZONE_DATA_CONFIDENCE = {
     "제주 김녕리": "실측(인력·톤수) + 부분추정(비용단가는 한경면과 공유)",
-    "제주 사계리": "추정(정보목록 건수 proxy)",
+    "제주 사계리": "실측(톤수만) + 추정(인력·비용)",
     "제주 차귀도": "실측(한경면 정보공개청구 회신)",
-    "제주 위미": "추정(정보목록 건수 proxy)",
+    "제주 위미": "실측(톤수만) + 추정(인력·비용)",
+}
+
+# baseline.py의 인력운영(labor) 절감 시나리오는 "인력 규모 + 비용단가가 얼마나 실측에
+# 가까운가"만 따진다 - 톤수 실측 여부는 이 시나리오의 입력값이 아니다(톤수는 계절성
+# 분석·리포트에서만 쓰인다). 그래서 위 ZONE_DATA_CONFIDENCE 문자열에 "실측"/"추정"이
+# 둘 다 포함돼 있는지만으로 자동 분류하면 안 된다 - 사계리·위미도 이제 그 조건을
+# 만족하지만(톤수만 실측), 인력·비용 계산 자체는 이전과 전혀 달라지지 않았기 때문이다.
+# 그래서 이 dict로 "인력운영 비용 계산" 관점의 tier를 문자열 파싱이 아니라 명시적으로 고정한다:
+#   - "measured": 인력 규모 + 비용단가 모두 실측 (현재 차귀도뿐)
+#   - "hybrid": 인력 규모는 실측이지만 비용단가는 한경면과 공유하는 가정 (현재 김녕리뿐)
+#   - "estimated": 인력 규모 자체가 정보목록 건수 proxy 추정 (사계리·위미 - 톤수만
+#     실측이어도 인력·비용 계산에는 아직 아무 실측치도 들어가지 않으므로 여기 남는다)
+ZONE_LABOR_COST_TIER = {
+    "제주 차귀도": "measured",
+    "제주 김녕리": "hybrid",
+    "제주 사계리": "estimated",
+    "제주 위미": "estimated",
 }
 
 HANGYEONG_TOTAL_PERSONNEL = (
@@ -400,13 +478,14 @@ def describe_provisional_fields() -> None:
 def describe_data_confidence() -> None:
     """zone별 데이터 신뢰도(실측/하이브리드/추정) 요약 출력 - 리포트/발표용.
 
-    ⚠️ 현재 2/4 zone(차귀도=한경면, 김녕리=구좌읍)이 실측 반영됨. 단, 김녕리는
-    인력·톤수만 실측이고 비용단가는 한경면과 공유하는 가정이라 완전한 실측은
-    아니다(하이브리드). 나머지 2개 zone(사계리·위미)은 정보목록 건수 proxy로
-    추정한 값이다.
+    ⚠️ 현재 4/4 zone 모두 톤수는 실측이 확보됐지만, 인력·비용단가까지 실측인 곳은
+    차귀도(한경면, 완전 실측)와 김녕리(구좌읍, 인력+톤수 실측)뿐이다. 사계리(안덕면)·
+    위미(남원읍)는 톤수만 실측이고 인력·비용단가는 여전히 proxy/공유 가정이다 -
+    ZONE_LABOR_COST_TIER 기준으로는 여전히 "estimated"다.
     """
     print("=" * 60)
-    print("⚠️  현재 2/4 zone 실측 반영(차귀도=완전 실측, 김녕리=인력만 실측+비용은 공유가정) - 나머지 2개 zone은 추정치")
+    print("⚠️  톤수는 4/4 zone 실측, 인력·비용까지 실측/하이브리드인 zone은 2/4(차귀도 완전실측, 김녕리 인력실측) - "
+          "사계리·위미는 톤수만 실측(인력·비용은 여전히 추정)")
     print("=" * 60)
     print(f"  1인 1일 인건비 단가: {HANGYEONG_DAILY_WAGE_WON:,.0f}원 (실측, 한경면 2025 기준, 전 zone 공통 적용 - 가정)")
     print(f"  한경면(차귀도) 2025년 실측 연간 총비용: {HANGYEONG_ANNUAL_TOTAL_WON:,}원")
@@ -415,12 +494,21 @@ def describe_data_confidence() -> None:
           f"처리비 {HANGYEONG_ACTUAL_2025['budget_2025']['처리비']:,})")
     print(f"  김녕리(구좌읍) 2025년 실측 인력: {GIMNYEONG_TOTAL_PERSONNEL}명 "
           f"(출처: {GIMNYEONG_ACTUAL_2025['출처']})")
-    print("\n  zone별 투입 인력 규모 및 데이터 신뢰도:")
+    sagye_years = sorted(SAGYE_ACTUAL_TONNAGE)
+    wimi_years = sorted(WIMI_ACTUAL_TONNAGE)
+    print("  사계리(안덕면) 실측 톤수(연도별 합계): " + ", ".join(
+        f"{y}={sum_seogwipo_tonnage_year(SAGYE_ACTUAL_TONNAGE, y):,.1f}톤" for y in sagye_years
+    ))
+    print("  위미(남원읍) 실측 톤수(연도별 합계): " + ", ".join(
+        f"{y}={sum_seogwipo_tonnage_year(WIMI_ACTUAL_TONNAGE, y):,.1f}톤" for y in wimi_years
+    ))
+    print("\n  zone별 투입 인력 규모 및 데이터 신뢰도 (인력운영 비용 tier는 ZONE_LABOR_COST_TIER 참고):")
     for zone, myeon in ZONE_TO_MYEON.items():
         personnel = ZONE_PERSONNEL_ESTIMATE[zone]
         confidence = ZONE_DATA_CONFIDENCE[zone]
         count = ZONE_INFO_LIST_COUNT[zone]
-        print(f"    {zone} ({myeon}): {personnel}명 [{confidence}, 정보목록 {count}건]")
+        tier = ZONE_LABOR_COST_TIER[zone]
+        print(f"    {zone} ({myeon}): {personnel}명 [{confidence}, 정보목록 {count}건, labor_cost_tier={tier}]")
 
 
 if __name__ == "__main__":
