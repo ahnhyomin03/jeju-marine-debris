@@ -86,3 +86,10 @@ python src/analysis/regression_analysis.py
 - 브랜치: `feature/기능명` 형태로 만들어서 작업 후 PR
 - 데이터 파일(`data/raw`, `data/processed`)은 용량 크면 git에 안 올리고 각자 로컬에서 스크립트로 재생성
 - 노트북은 커밋 전에 출력 결과 정리 (`Kernel > Restart & Clear Output`)
+
+## Contributors
+
+- **전부강 (GitHub: 6uk4ng)**: 모니터링 정점 좌표·해안 법선 보정(`src/gis/calibrate.py`), 초기 해안선 지도(`coastline_map.html`)
+- **안효민**: 데이터 분석, 최적화 시뮬레이션, 계절성 분석, 모바일 웹앱(`app/`)
+
+2인 팀 프로젝트로 시작해 이후 안효민이 단독으로 확장했습니다.
