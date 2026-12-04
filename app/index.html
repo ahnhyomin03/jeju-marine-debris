@@ -1,0 +1,297 @@
+<title>청정수</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 레이아웃: 휴대폰 폭의 앱 한 칸(최대 480px)을 가운데 두고 아래 탭바로 홈·지도·경로·정보를 오간다. */
+:root{--outer:#DDE5E5;--bg:#EEF2F2;--card:#FFFFFF;--ink:#10242A;--mute:#5C7177;--line:#DCE5E5;--acc:#0D6B80;--acc-soft:#D4E9ED;--hot:#D45A1F;--hot-soft:#F9E1D2;--sea:#E3EDEE;--land:#F8FAFA;--coast:#7F9DA1;--bar:#A3BABE;--ok:#1E7B4F;--ok-soft:#D7EEE2;--warn:#9A6200;--warn-soft:#FBEBC8;--font:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--outer:#091316;--bg:#0E1B1E;--card:#15272B;--ink:#E7F0EF;--mute:#93AAAE;--line:#254146;--acc:#6CC0D2;--acc-soft:#1B4550;--hot:#F08B52;--hot-soft:#4A2D1D;--sea:#102226;--land:#1A3036;--coast:#4F7A82;--bar:#48676D;--ok:#6FD3A0;--ok-soft:#1C4332;--warn:#F0C26A;--warn-soft:#4A3A14;color-scheme:dark}}
+:root[data-theme="dark"]{--outer:#091316;--bg:#0E1B1E;--card:#15272B;--ink:#E7F0EF;--mute:#93AAAE;--line:#254146;--acc:#6CC0D2;--acc-soft:#1B4550;--hot:#F08B52;--hot-soft:#4A2D1D;--sea:#102226;--land:#1A3036;--coast:#4F7A82;--bar:#48676D;--ok:#6FD3A0;--ok-soft:#1C4332;--warn:#F0C26A;--warn-soft:#4A3A14;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--outer);color:var(--ink);font-family:var(--font);line-height:1.5;font-variant-numeric:tabular-nums}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;background:var(--bg);padding-block:12px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));position:relative}
+@media (min-width:600px){.app{box-shadow:0 0 0 1px var(--line),0 12px 40px rgba(0,0,0,.12)}}
+.screen[hidden]{display:none}
+.eyebrow{margin:8px 0 0;color:var(--mute);font-size:.85rem;font-weight:600}
+h1{margin:0;font-size:2.1rem;font-weight:900;letter-spacing:-.03em;line-height:1.15}
+.brand{display:flex;align-items:center;gap:10px}.logo{width:36px;height:36px;flex:none}
+.lead{margin:4px 0 14px;color:var(--mute);font-size:.95rem}
+h2{margin:0;font-size:1.05rem;font-weight:800}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;border:1px solid var(--line)}
+.card>.sub{margin:2px 0 12px;color:var(--mute);font-size:.84rem}
+.stepper{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px}
+.stepper b{font-size:1.15rem;font-weight:800}
+.ib{font:inherit;width:44px;height:44px;border-radius:10px;border:0;background:var(--acc-soft);color:var(--acc);font-size:1.3rem;font-weight:800;cursor:pointer}
+button:focus-visible,.pt:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.top{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;padding:10px 0;cursor:pointer;border-top:1px solid var(--line)}
+.top:first-of-type{border-top:0}
+.top .rk{grid-column:1;grid-row:1;width:1.6em;height:1.6em;border-radius:50%;background:var(--hot);color:#fff;font-weight:800;font-size:.8rem;display:grid;place-items:center}
+.top .nm{grid-column:2;grid-row:1;font-weight:800}
+.top .x{color:var(--mute);font-size:.8rem;grid-column:2/4;grid-row:2;margin-top:-2px}
+.top .pc{grid-column:3;grid-row:1;font-weight:900;font-size:1.15rem}
+.track{grid-column:2/4;grid-row:3;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--hot);border-radius:4px}
+.spark{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;align-items:end;height:84px}
+.spark div{background:var(--bar);border-radius:3px 3px 0 0;min-height:2px}
+.spark .w{background:var(--acc)}
+.spark .cur{background:var(--hot)}
+.sl{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;text-align:center;font-size:.7rem;color:var(--mute);margin-top:3px}
+.big{font-size:2rem;font-weight:900;color:var(--acc);letter-spacing:-.02em}
+.row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.pill{display:inline-block;font-size:.74rem;font-weight:700;border-radius:999px;padding:3px 9px}
+.p-ok{background:var(--ok-soft);color:var(--ok)}
+.p-warn{background:var(--warn-soft);color:var(--warn)}
+.p-est{background:transparent;color:var(--mute);border:1px dashed var(--mute)}
+.go{display:flex;align-items:center;justify-content:space-between;width:100%;font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.chev{color:var(--mute);font-size:1.3rem}
+.chips{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 0 10px;margin:0 -16px;padding-inline:16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;scroll-snap-align:center;font:inherit;font-weight:700;min-width:52px;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chips button.w{background:var(--acc-soft);border-color:transparent}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+svg.map{width:100%;height:auto;display:block;background:var(--sea);border-radius:12px}
+.mapscroll{overflow-x:auto;border-radius:12px}
+
+.pt{cursor:pointer}
+.pt circle{transition:r .25s}
+.pt text{font-family:var(--font);font-weight:800;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:5px;stroke-linejoin:round;pointer-events:none}
+.bars{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;align-items:end;height:110px;border-bottom:1px solid var(--line);position:relative;margin-top:8px}
+.bars div{background:var(--bar);border-radius:3px 3px 0 0;min-height:2px}
+.bars .w{background:var(--acc)}.bars .cur{background:var(--hot)}
+.bars .avg{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--mute);background:none;min-height:0;border-radius:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--line);border-radius:10px;padding:3px;gap:3px;margin-bottom:10px}
+.seg button{font:inherit;font-weight:700;font-size:.9rem;border:0;border-radius:8px;height:36px;background:transparent;color:var(--mute);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--bg);border-radius:12px;padding:10px 12px}
+.stat small{display:block;color:var(--mute);font-size:.76rem}
+.stat b{font-size:1.1rem;font-weight:900}
+.route-line{fill:none;stroke:var(--hot);stroke-linecap:round;stroke-linejoin:round}
+.coast{fill:none;stroke:var(--coast);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+@media (prefers-reduced-motion:no-preference){.route-line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s ease-out forwards}}
+@keyframes draw{to{stroke-dashoffset:0}}
+.note{background:var(--warn-soft);color:var(--ink);border-radius:12px;padding:10px 12px;font-size:.84rem;margin-top:10px}
+.note b{color:var(--warn)}
+dl{margin:0;display:grid;gap:10px}
+dt{font-weight:800;font-size:.9rem}
+dd{margin:2px 0 0;color:var(--mute);font-size:.85rem}
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);display:grid;grid-template-columns:repeat(4,1fr);background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));z-index:5}
+.tabs button{font:inherit;background:none;border:0;display:grid;justify-items:center;gap:2px;padding:6px 0;color:var(--mute);font-size:.72rem;font-weight:700;cursor:pointer;min-height:48px}
+.tabs button[aria-current="page"]{color:var(--acc)}
+.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.loading{padding:40px 0;text-align:center;color:var(--mute)}
+.foot{color:var(--mute);font-size:.78rem;margin:4px 2px}
+.intro{position:fixed;inset:0;background:rgba(8,20,24,.55);display:grid;align-items:end;justify-items:center;z-index:20;padding:16px}
+.intro[hidden]{display:none}
+.sheet{width:min(480px,100%);background:var(--card);border-radius:20px;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.sheet h2{font-size:1.25rem;margin:0 0 8px}.sheet ol{margin:0 0 10px;padding-left:1.2em;display:grid;gap:6px}
+.start{font:inherit;font-weight:800;width:100%;height:48px;border:0;border-radius:12px;background:var(--acc);color:#fff;cursor:pointer;margin-top:8px}
+.side{display:none}
+@media (min-width:1040px){.side{display:block;position:fixed;left:calc(50% - 240px - 330px);top:72px;width:290px;color:var(--ink)}.side h2{font-size:1.6rem;font-weight:900;margin:12px 0 6px}.side p,.side li{color:var(--mute);font-size:.95rem}.side ul{padding-left:1.1em;display:grid;gap:6px}}
+</style>
+<div class="app" id="app">
+<div class="loading" id="loading">데이터를 불러오는 중입니다.</div>
+
+<section class="screen" id="s-home" hidden>
+<p class="eyebrow" id="today"></p>
+<h1 class="brand"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="var(--acc)"/><path d="M6 24c4-5 7-5 11 0s7 5 11 0 5-3 6-2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M6 15c4-5 7-5 11 0s7 5 11 0 5-3 6-2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/></svg>청정수</h1>
+<p class="lead">제주 해안 수거, 이번 달은 어디부터 볼까요?</p>
+<div class="stepper"><button class="ib" id="hp" aria-label="이전 달">‹</button><b id="hm"></b><button class="ib" id="hn" aria-label="다음 달">›</button></div>
+<div class="card"><h2 id="ht"></h2><p class="sub">제주시 13개 읍면동 중 연간 수거량에서 이 달 비중이 큰 곳입니다.</p><div id="top3"></div></div>
+<div class="card"><div class="row"><span class="big" id="sig"></span><span>읍면동이 겨울에 몰립니다</span></div><p class="sub" style="margin-top:4px">12·1·2월 비중이 6~8월보다 큰 곳의 수입니다. 차이의 중앙값은 +<span id="dmed"></span>%p입니다.</p><div class="spark" id="spark"></div><div class="sl" id="sl"></div></div>
+<div class="card"><button class="go" data-go="map" data-region="south"><span><h2>서귀포는 여름 쪽 <span class="pill p-warn" style="vertical-align:2px">참고</span></h2><span class="sub" id="sx" style="display:block;margin:2px 0 0"></span></span><span class="chev">›</span></button></div>
+<div class="card"><button class="go" data-go="route"><span><h2>수거 경로 예시 보기</h2><span class="sub" id="rx" style="display:block;margin:2px 0 0"></span></span><span class="chev">›</span></button></div>
+<p class="foot">수거량은 실제 발생량이 아니라 수거한 양입니다. 제주시 정보공개청구 자료(2020~2025년) 기준입니다.</p>
+</section>
+
+<section class="screen" id="s-map" hidden>
+<h1 style="margin-top:8px">지도</h1>
+<p class="lead">달을 고르고 원을 눌러 읍면동을 살펴보세요.</p>
+<div class="seg" id="regseg" role="group" aria-label="지역"></div>
+<p class="note" id="regnote" hidden style="margin:0 0 10px"><b>참고용</b> 서귀포시 월별 자료는 2024년 이후만 있고, 12개월이 모두 있는 6개 읍면동(2024년, 성산읍은 2025년 포함)만 썼습니다. 제주시와 같은 수준의 결론으로 읽지 마세요.</p>
+<div class="chips" id="chips" role="group" aria-label="월 선택"></div>
+<div class="card" style="padding:12px"><div class="mapscroll" id="mapscroll"><svg class="map" id="map" viewBox="30 60 1050 480" role="img" aria-label="제주 해안선과 읍면동별 수거 비중"></svg></div></div>
+<div class="card"><h2 id="dn"></h2><p class="sub" id="dm" style="margin-bottom:0"></p><div class="bars" id="bars"></div><div class="sl" id="dl"></div><p class="foot" style="margin-top:6px">점선은 12개월 평균(8.3%)입니다. 파란 막대는 겨울(12·1·2월), 주황은 선택한 달입니다.</p></div>
+</section>
+
+<section class="screen" id="s-route" hidden>
+<h1 style="margin-top:8px">수거 경로</h1>
+<p class="lead">최적화로 계산한 수거 순서 예시입니다. 주황 점이 방문 구간이고 선은 방문 순서입니다.</p>
+<div class="seg" id="zseg" role="group" aria-label="구역"></div>
+<div class="seg" id="rseg" role="group" aria-label="회차"></div>
+<div class="card" style="padding:12px"><svg class="map" id="rmap" role="img" aria-label="수거 경로 지도"></svg>
+<div class="row" style="margin-top:10px"><span class="pill" id="rconf"></span><span class="foot" id="rdate" style="margin:0"></span></div></div>
+<div class="card"><h2>이 회차의 계산 결과</h2><div class="stats" style="margin-top:10px" id="rstats"></div></div>
+<div class="card"><h2>경로 최적화 효과</h2><p class="sub">같은 55개 구간을 순서대로 도는 방법과 비교했습니다.</p><div class="stats"><div class="stat"><small>이동거리</small><b>32.5→26.1km</b><small>−19.9%</small></div><div class="stat"><small>비용(인건비+장비비)</small><b>−0.4%</b><small>329,807 → 328,517원</small></div></div><div class="note"><b>참고</b> 거리는 줄지만 비용 절감은 작습니다. 비용에서 인건비 비중이 크기 때문입니다.</div></div>
+<div class="card" id="reduced"></div>
+</section>
+
+<section class="screen" id="s-info" hidden>
+<h1 style="margin-top:8px">자료와 한계</h1>
+<p class="lead">어떤 자료로 만들었고, 어디까지 믿을 수 있는지 적었습니다.</p>
+<div class="card"><h2>사용한 자료</h2><dl style="margin-top:10px">
+<div><dt>제주시 읍면동별 월별 수거현황</dt><dd>2020~2025년, 정보공개청구 회신. 12개월이 모두 있는 읍면동·연도만 사용.</dd></div>
+<div><dt>서귀포시 수거량</dt><dd>월별 자료는 2024년 이후만 있어 이 화면의 달력에서는 제외.</dd></div>
+<div><dt>해안선 구간</dt><dd>국가 해안선 자료를 500m 단위 1,304개 구간으로 나눔.</dd></div>
+<div><dt>한경면 운영 자료</dt><dd>2025년 인건비 400,813,000원, 4,959인일, 투입 인력 38명(정보공개청구 회신).</dd></div>
+<div><dt>국가 해안쓰레기 모니터링</dt><dd>4개 정점 169건, 2008~2023년(공공데이터포털).</dd></div></dl></div>
+<div class="card"><h2>데이터 신뢰도 표시</h2><dl style="margin-top:10px">
+<div><dt><span class="pill p-ok">실측</span> 차귀도(한경면)</dt><dd>인력·비용·톤수 모두 정보공개청구 회신.</dd></div>
+<div><dt><span class="pill p-warn">일부 추정</span> 김녕리(구좌읍)</dt><dd>인력·톤수는 실측, 비용 단가는 한경면 값을 공유한 가정.</dd></div>
+<div><dt><span class="pill p-est">추정</span> 사계리·위미</dt><dd>톤수만 실측, 인력과 비용은 추정.</dd></div></dl></div>
+<div class="card"><h2>알려 둘 것</h2><dl style="margin-top:10px">
+<div><dt>인력 절감률은 이 앱에서 쓰지 않았습니다</dt><dd>한때 계산한 29.1%는 전부 추정 구간(사계리·위미)에서 나와 확정치로 쓸 수 없었습니다. 실측 구간만 보면 0.0%입니다.</dd></div>
+<div><dt>수거량은 발생량이 아닙니다</dt><dd>수거한 양을 기준으로 한 참고 자료입니다.</dd></div>
+<div><dt>경로는 시뮬레이션입니다</dt><dd>차량 대수, 적재량, 집하장 위치 일부가 가정치입니다. 실제 운영에 적용한 결과는 아닙니다.</dd></div></dl></div>
+</section>
+
+<div class="intro" id="intro" hidden role="dialog" aria-modal="true" aria-labelledby="it"><div class="sheet"><h2 id="it">청정수는 이렇게 씁니다</h2><ol><li><b>홈</b>에서 이번 달 수거가 몰리는 읍면동 3곳을 봅니다.</li><li><b>지도</b>에서 달을 넘기며 읍면동별 계절 패턴을 비교합니다.</li><li><b>경로</b>에서 최적화로 계산한 수거 순서와 비용 예시를 봅니다.</li></ol><p class="foot">제주시 정보공개청구 자료(2020~2025년)를 바탕으로 한 참고용 서비스입니다.</p><button class="start" id="introgo" type="button">시작하기</button></div></div>
+<nav class="tabs" aria-label="화면 이동" id="tabs">
+<button data-go="home" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
+<button data-go="map"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>지도</button>
+<button data-go="route"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>경로</button>
+<button data-go="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>정보</button>
+</nav>
+</div>
+<aside class="side" aria-hidden="true"><svg class="logo" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="var(--acc)"/><path d="M6 24c4-5 7-5 11 0s7 5 11 0 5-3 6-2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><h2>청정수</h2><p>제주 해안 쓰레기 수거를 언제, 어디부터 할지 보여 주는 서비스입니다.</p><ul><li>제주시 13개 읍면동 모두 겨울(12·1·2월) 수거 비중이 큽니다.</li><li>공공데이터와 정보공개청구 자료로 만들었습니다.</li><li>수거 경로는 OR-Tools로 계산한 시뮬레이션입니다.</li></ul></aside>
+<script>
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg', AVG=100/12, W=[1,2,12];
+const med=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2};
+const won=n=>n.toLocaleString('ko-KR')+'원';
+const hm=m=>{const h=Math.floor(m/60);return h+'시간 '+Math.round(m-h*60)+'분'};
+let D,state={m:12,area:null,zone:null,round:1,tab:'home',region:'north'};
+const VB={north:'30 60 1050 480',south:'30 205 1050 470'};
+try{const m=new Date().getMonth()+1;if(m>=1&&m<=12)state.m=m}catch(e){}
+function el(n,at,p){const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);if(p)p.appendChild(e);return e}
+function confPill(c){const s=c.startsWith('실측(한경면')?['p-ok','실측']:c.startsWith('실측(인력')?['p-warn','일부 추정']:['p-est','추정'];return '<span class="pill '+s[0]+'">'+s[1]+'</span>'}
+function list(){return state.region==='south'?D.south:D.areas}
+function rows(m){return list().map(a=>({a,v:a.share[m-1]})).sort((p,q)=>q.v-p.v)}
+function rowsN(m){return D.areas.map(a=>({a,v:a.share[m-1]})).sort((p,q)=>q.v-p.v)}
+
+function go(t){
+ if(!['home','map','route','info'].includes(t))t='home';
+ state.tab=t;
+ ['home','map','route','info'].forEach(k=>{$('s-'+k).hidden=k!==t});
+ [...$('tabs').children].forEach(b=>{if(b.dataset.go===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
+ window.scrollTo(0,0);
+ render();
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){if(g.dataset.region){state.region=g.dataset.region;state.area=null}go(g.dataset.go)}});
+window.addEventListener('resize',()=>{if(D&&state.tab==='map')renderMap()});
+window.addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(t&&t!==state.tab)go(t)});
+
+function renderHome(){
+ const d=new Date();$('today').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일';
+ $('hm').textContent=state.m+'월';
+ $('ht').textContent=state.m+'월 우선 점검 3곳';
+ const r=rowsN(state.m).slice(0,3);
+ $('top3').innerHTML='';
+ const mx=r[0].v;
+ r.forEach((x,i)=>{const b=document.createElement('button');b.className='top';b.type='button';
+  b.innerHTML='<span class="rk">'+(i+1)+'</span><span class="nm">'+x.a.name+'</span><span class="pc">'+x.v.toFixed(1)+'%</span><span class="x">연평균의 '+(x.v/AVG).toFixed(1)+'배 · 연 수거 '+Math.round(x.a.ton)+'톤</span><span class="track"><i style="width:'+(x.v/mx*100).toFixed(0)+'%"></i></span>';
+  b.onclick=()=>{state.area=x.a.name;go('map')};$('top3').appendChild(b)});
+ const n=D.areas.length;$('sig').textContent=n+'/'+n;$('dmed').textContent=med(D.areas.map(a=>a.D)).toFixed(1);
+ const av=Array.from({length:12},(_,i)=>D.areas.reduce((s,a)=>s+a.share[i],0)/n);const mxv=Math.max(...av);
+ $('spark').innerHTML='';$('sl').innerHTML='';
+ av.forEach((v,i)=>{const d=document.createElement('div');d.style.height=(v/mxv*100)+'%';if(W.includes(i+1))d.className='w';if(i+1===state.m)d.className='cur';d.title=(i+1)+'월 평균 '+v.toFixed(1)+'%';$('spark').appendChild(d);const s=document.createElement('span');s.textContent=i+1;$('sl').appendChild(s)});
+ const ns=D.south.length,nsn=D.south.filter(a=>a.D<0).length;$('sx').textContent=nsn+'/'+ns+'개 읍면동이 6~8월 비중이 더 큽니다. 차이의 중앙값 '+med(D.south.map(a=>a.D)).toFixed(1)+'%p, 2024년 중심이라 참고용입니다.';
+ const z=D.zones['제주 차귀도'].rounds[1];
+ $('rx').textContent='차귀도 1차: '+z.n+'개 구간, 약 '+hm(z.minutes)+', '+won(z.cost)+' (예시 계산)';
+}
+$('hp').onclick=()=>{state.m=state.m===1?12:state.m-1;render()};
+$('hn').onclick=()=>{state.m=state.m===12?1:state.m+1;render()};
+
+let mapBuilt=false,pts={};
+function buildMap(){
+ const svg=$('map');svg.innerHTML='';
+ el('path',{d:D.coast,class:'coast','stroke-width':3,style:'stroke-width:3px;vector-effect:none'},svg);
+ D.areas.forEach(a=>{
+  if(a.x===null){return}
+  const g=el('g',{class:'pt',tabindex:0,role:'button','aria-label':a.name},svg);
+  const c=el('circle',{cx:a.x,cy:a.y,r:10,fill:'var(--bar)',stroke:'var(--land)','stroke-width':3},g);
+  const t=el('text',{x:a.x,y:a.y,'font-size':26,'text-anchor':'middle'},g);
+  g.onclick=()=>{state.area=a.name;render()};
+  g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();state.area=a.name;render()}};
+  pts[a.name]={c,t,a,g};
+ });
+ D.south.forEach(a=>{const g=el('g',{class:'pt',tabindex:0,role:'button','aria-label':a.name},svg);
+  const c=el('circle',{cx:a.x,cy:a.y,r:10,fill:'var(--bar)',stroke:'var(--land)','stroke-width':3},g);
+  const t=el('text',{x:a.x,y:a.y,'font-size':26,'text-anchor':'middle'},g);
+  g.onclick=()=>{state.area=a.name;render()};
+  g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();state.area=a.name;render()}};
+  pts[a.name]={c,t,a,g,south:true}});
+ const ch=D.areas.find(a=>a.x===null);
+ if(ch){const g=el('g',{class:'pt',tabindex:0,role:'button','aria-label':ch.name},svg);
+  el('rect',{x:790,y:420,width:260,height:105,rx:10,fill:'var(--land)',stroke:'var(--line)'},g);
+  const cap=el('text',{x:802,y:448,'font-size':26,fill:'var(--mute)','font-family':'var(--font)'},g);cap.textContent='본섬 북쪽 바다의 섬';
+  const c=el('circle',{cx:830,cy:488,r:10,fill:'var(--bar)',stroke:'var(--land)','stroke-width':3},g);
+  const t=el('text',{x:860,y:498,'font-size':26,'text-anchor':'start'},g);
+  g.onclick=()=>{state.area=ch.name;render()};
+  g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();state.area=ch.name;render()}};
+  pts[ch.name]={c,t,a:ch,inset:true,g,cap};}
+ const cb=$('chips');cb.innerHTML='';
+ for(let m=1;m<=12;m++){const b=document.createElement('button');b.type='button';b.textContent=m+'월';if(W.includes(m))b.className='w';b.dataset.m=m;b.onclick=()=>{state.m=m;render()};cb.appendChild(b)}
+ mapBuilt=true;
+}
+const OFF={'한림':[-6,-1,'end'],'한경':[10,1,'start'],'애월':[0,-1,'middle'],'외도':[-4,1,'end'],'이호':[-4,-1,'end'],'도두':[4,-2,'middle'],'용담2':[0,1,'middle'],'화북':[0,-1,'middle'],'삼양':[0,1,'middle'],'조천':[0,-2,'middle'],'구좌':[0,-1,'middle'],'우도':[0,1,'middle'],'대정읍':[-8,-1,'end'],'안덕면':[0,1,'middle'],'예래동':[0,-1,'middle'],'남원읍':[0,1,'middle'],'표선면':[0,-1,'middle'],'성산읍':[0,1,'middle']};
+function renderMap(){
+ if(!mapBuilt)buildMap();
+ const rg=$('regseg');rg.innerHTML='';[['north','제주시'],['south','서귀포 (참고)']].forEach(([k,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.setAttribute('aria-pressed',String(state.region===k));b.onclick=()=>{state.region=k;state.area=null;render()};rg.appendChild(b)});
+ $('regnote').hidden=state.region!=='south';$('map').setAttribute('viewBox',VB[state.region]);
+ Object.values(pts).forEach(p=>{p.g.style.display=(!!p.south)===(state.region==='south')?'':'none'});
+ if(!state.area||!list().some(x=>x.name===state.area))state.area=rows(state.m)[0].a.name;
+ [...$('chips').children].forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.m===state.m)));
+ const rs=rows(state.m),mx=rs[0].v;
+ const k=1050/Math.max(300,$('map').getBoundingClientRect().width||340);
+ rs.forEach((r,i)=>{const p=pts[r.a.name];if(!p)return;const rad=(5+Math.sqrt(r.v/mx)*10)*k;p.t.setAttribute('font-size',(11.5*k).toFixed(1));if(p.cap)p.cap.setAttribute('font-size',(9.5*k).toFixed(1));
+  p.c.setAttribute('r',rad.toFixed(1));p.c.setAttribute('fill',r.v>AVG?'var(--hot)':'var(--bar)');p.c.setAttribute('stroke',r.a.name===state.area?'var(--ink)':'var(--land)');p.c.setAttribute('stroke-width',(1.2*k).toFixed(1));if(p.inset){p.c.setAttribute('cx',790+14*k);p.c.setAttribute('cy',488);p.t.setAttribute('x',790+14*k+rad+6*k);p.t.setAttribute('y',488+4*k);p.t.setAttribute('text-anchor','start')}
+  p.t.textContent=r.a.name+' '+r.v.toFixed(1);
+  const show=i<3||r.a.name===state.area;p.t.style.display=show?'':'none';
+  if(!p.inset){const o=OFF[r.a.name]||[0,-1,'middle'];const sd=o[1],h=Math.abs(sd)===2?rad+22*k:rad+8*k;p.t.setAttribute('x',p.a.x+o[0]*k/2);p.t.setAttribute('y',p.a.y+(sd<0?-h+3*k:h+10*k));p.t.setAttribute('text-anchor',o[2])}});
+ const a=list().find(x=>x.name===state.area);
+ $('dn').textContent=a.name;
+ const pk=a.share.indexOf(Math.max(...a.share))+1;
+ $('dm').textContent='연평균 수거 '+Math.round(a.ton)+'톤 · 가장 많은 달 '+pk+'월('+a.share[pk-1].toFixed(1)+'%) · 겨울−여름 '+(a.D>0?'+':'')+a.D.toFixed(1)+'%p · '+(a.years?a.years.join('·')+'년 자료(참고)':a.n+'개 연도 평균');
+ const bars=$('bars');bars.innerHTML='';const mxv=Math.max(...a.share,AVG)*1.1;
+ a.share.forEach((v,i)=>{const d=document.createElement('div');d.style.height=(v/mxv*100).toFixed(1)+'%';if(W.includes(i+1))d.className='w';if(i+1===state.m)d.className='cur';d.title=(i+1)+'월 '+v.toFixed(1)+'%';bars.appendChild(d)});
+ const av=document.createElement('div');av.className='avg';av.style.bottom=(AVG/mxv*100).toFixed(1)+'%';bars.appendChild(av);
+ $('dl').innerHTML='';for(let m=1;m<=12;m++){const s=document.createElement('span');s.textContent=m;$('dl').appendChild(s)}
+ try{const p=pts[state.area];if(p){const sc=$('mapscroll');const k=sc.scrollWidth/1050;const px=((p.inset?880:p.a.x)-30)*k;sc.scrollTo({left:Math.max(0,px-sc.clientWidth/2),behavior:'auto'})}}catch(e){}
+ const act=$('chips').querySelector('[aria-pressed="true"]');if(act&&act.scrollIntoView)try{act.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}
+}
+
+function renderRoute(){
+ const zn=Object.keys(D.zones).sort((a,b)=>D.zones[a].rank-D.zones[b].rank);
+ if(!state.zone)state.zone=zn[0];
+ const zs=$('zseg');zs.innerHTML='';
+ zn.forEach(z=>{const b=document.createElement('button');b.type='button';b.textContent=z.replace('제주 ','');b.setAttribute('aria-pressed',String(z===state.zone));b.onclick=()=>{state.zone=z;state.round=1;renderRoute()};zs.appendChild(b)});
+ const Z=D.zones[state.zone],rds=Object.keys(Z.rounds).map(Number);
+ if(!Z.rounds[state.round])state.round=1;
+ const rs=$('rseg');rs.innerHTML='';
+ rds.forEach(r=>{const b=document.createElement('button');b.type='button';b.textContent=r+'차';b.setAttribute('aria-pressed',String(r===state.round));b.onclick=()=>{state.round=r;renderRoute()};rs.appendChild(b)});
+ const R=Z.rounds[state.round],svg=$('rmap');svg.innerHTML='';
+ svg.setAttribute('viewBox',R.bbox.join(' '));
+ el('path',{d:R.coast,class:'coast'},svg);
+ const d='M'+R.pts.map(p=>p.join(',')).join('L');
+ const pl=el('path',{d:d,class:'route-line','stroke-width':(R.bbox[2]/220).toFixed(2),opacity:.85},svg);
+ try{const len=pl.getTotalLength?Math.ceil(pl.getTotalLength()):2000;pl.style.setProperty('--len',len)}catch(e){pl.style.setProperty('--len',2000)}
+ const rad=R.bbox[2]/48;
+ R.pts.forEach((p,i)=>{const end=i===0||i===R.pts.length-1;el('circle',{cx:p[0],cy:p[1],r:end?rad*1:rad*.4,fill:end?(i===0?'var(--ok)':'var(--ink)'):'var(--hot)',stroke:'var(--land)','stroke-width':rad*.2},svg)});
+ const lab=(p,t)=>{el('text',{x:p[0],y:p[1]-rad*1.8,'text-anchor':'middle','font-size':rad*2.2,'font-weight':800,fill:'var(--ink)','font-family':'var(--font)',style:'paint-order:stroke;stroke:var(--land);stroke-width:3px'},svg).textContent=t};
+ const f=R.pts[0],l=R.pts[R.pts.length-1];if(Math.hypot(f[0]-l[0],f[1]-l[1])<rad*5){lab(f,'출발·도착')}else{lab(f,'출발');lab(l,'도착')}
+ const cf=Z.conf.startsWith('실측(한경면')?['p-ok','실측']:Z.conf.startsWith('실측(인력')?['p-warn','일부 추정']:['p-est','추정'];
+ $('rconf').className='pill '+cf[0];$('rconf').textContent=cf[1]+' 데이터';
+ $('rdate').textContent='2026-07 기준 계산 · 예시 일정 '+R.date;
+ $('rstats').innerHTML='<div class="stat"><small>방문 구간</small><b>'+R.n+'개</b></div><div class="stat"><small>예상 소요</small><b>'+hm(R.minutes)+'</b></div><div class="stat"><small>투입 인원</small><b>'+R.people+'명</b></div><div class="stat"><small>예상 비용</small><b>'+won(R.cost)+'</b></div>';
+ $('reduced').innerHTML='<h2>이번 계산에서 제외된 구역</h2><p class="sub">우선순위가 낮아 월 1회 점검(연 12회, 가정)으로 돌린 구역입니다.</p>'+D.reduced.map(r=>'<div class="row" style="padding:8px 0;border-top:1px solid var(--line)"><b>'+r.zone.replace('제주 ','')+'</b>'+confPill(r.conf)+'<span class="foot" style="margin:0;margin-left:auto">1회 '+won(r.cost)+'</span></div>').join('');
+}
+
+function render(){
+ if(!D)return;
+ if(state.tab==='home')renderHome();
+ if(state.tab==='map')renderMap();
+ if(state.tab==='route')renderRoute();
+}
+try{if(!sessionStorage.getItem('seen')){$('intro').hidden=false}}catch(e){$('intro').hidden=false}
+$('introgo').onclick=()=>{$('intro').hidden=true;try{sessionStorage.setItem('seen','1')}catch(e){}};
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;$('loading').hidden=true;const t=location.hash.slice(1);go(['home','map','route','info'].includes(t)?t:'home')}).catch(()=>{$('loading').textContent='데이터를 불러오지 못했습니다. 페이지를 다시 열어 주세요.'});
+</script>
