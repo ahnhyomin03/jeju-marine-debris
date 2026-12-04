@@ -89,7 +89,7 @@ python src/analysis/regression_analysis.py
 
 ## Contributors
 
-- **6uk4ng / 전부강**: 모니터링 정점 좌표·해안 법선 보정(`src/gis/calibrate.py`), 초기 해안선 지도(`coastline_map.html`)
+- **전부강 (GitHub: 6uk4ng)**: 모니터링 정점 좌표·해안 법선 보정(`src/gis/calibrate.py`), 초기 해안선 지도(`coastline_map.html`)
 - **안효민**: 데이터 분석, 최적화 시뮬레이션, 계절성 분석, 모바일 웹앱(`app/`)
 
 2인 팀 프로젝트로 시작해 이후 안효민이 단독으로 확장했습니다.
